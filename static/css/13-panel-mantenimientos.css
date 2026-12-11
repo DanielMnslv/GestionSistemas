@@ -188,6 +188,33 @@
 .mant-pie .eq-pag { padding: 0; border-top: 0; }
 .mant-rango { color: var(--jano-gray, #647084); font-size: 12px; }
 
+.lista-fija-page .mant-historial .mant-resultados .mant-hist-scroll { overflow: auto; }
+.mant-historial .mant-hist td,
+.mant-historial .mant-hist th { padding: 4px 9px; }
+.mant-historial .mant-hist td:nth-child(3) { min-width: 0; }
+.mant-historial .mant-hist th:last-child { text-align: left; }
+.mant-historial .mant-hist-identidad { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.mant-historial .mant-hist-identidad .mant-acciones { width: auto; margin: 0; gap: 4px; }
+.mant-historial .mant-hist-identidad .mant-accion { min-height: 0; padding: 2px 5px; }
+.mant-historial .mant-hist td .subtext { margin: 1px 0 0; }
+.mant-trabajo-detalle summary { cursor: pointer; }
+.mant-trabajo-detalle p { margin: 4px 0 2px; }
+.mant-continuacion { text-align: center; }
+.mant-continuacion > p,
+.mant-continuacion > a { margin: 0; padding: 8px; }
+.mant-continuacion > a { display: inline-block; }
+.mant-historial .mant-hist-scroll[aria-busy="true"] { opacity: .65; }
+
+@media (max-width: 900px) {
+    .mant-historial .mant-hist-scroll { max-height: 64dvh; }
+    .mant-historial .mant-hist th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--jx-surface, #F8FAFC);
+    }
+}
+
 /* Escritorio: la página no se desplaza (usa la clase lista-fija-page, igual que Equipos);
    solo la lista de equipos tiene scroll propio. */
 @media (min-width: 901px) and (min-height: 560px) {

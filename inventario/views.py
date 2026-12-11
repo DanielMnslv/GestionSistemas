@@ -29,7 +29,7 @@ from .forms import (
     RadioBajaForm,
     RadioForm,
 )
-from .orden import orden_placa
+from .orden import orden_natural, orden_natural_placa, orden_placa, texto_columna
 from .permisos import puede, requiere_permiso
 from .radio_componentes import (
     COMPONENTES_TRANSFERIBLES_RADIO,
@@ -490,19 +490,76 @@ def mantenimientos_lista(request):
     else:
         origen = ""
 
-    # Orden cronológico descendente.
-    mantenimientos = mantenimientos.order_by(
-        "-fecha_intervencion", "-id"
-    )
+    columnas = {
+        "equipo": ("Equipo", lambda m: f"{m.equipo.placa} {m.equipo.get_tipo_display()} {m.equipo.serial}"),
+        "fecha": ("Fecha", lambda m: timezone.localtime(m.fecha_intervencion).strftime(
+            "%d/%m/%Y" if m.origen_archivo else "%d/%m/%Y %H:%M"
+        )),
+        "tipo": ("Tipo", lambda m: m.get_tipo_display()),
+        "tecnico": ("Técnico", lambda m: m.tecnico_responsable),
+        "trabajo": ("Trabajo realizado", lambda m: m.trabajo_realizado_completo or "—"),
+        "resultado": ("Resultado", lambda m: m.get_resultado_display()),
+        "estado_final": ("Estado final", lambda m: m.get_estado_final_display() or "Sin registrar"),
+        "origen": ("Origen", lambda m: "Histórico" if m.origen_archivo else "JANO"),
+        "registrado_por": (
+            "Registrado por", lambda m: m.registrado_por.get_username() if m.registrado_por else "No disponible",
+        ),
+    }
+    orden = request.GET.get("orden", "fecha")
+    if orden not in columnas:
+        orden = "fecha"
+    sentido = request.GET.get("direccion", "desc" if orden == "fecha" else "asc")
+    descendente = sentido == "desc"
+    filtros_columnas = {
+        clave: valor for clave in columnas
+        if (valor := request.GET.get(f"col_{clave}", "").strip()[:120])
+    }
 
-    page_obj, parametros = paginar(
-        request, mantenimientos, filas_por_pagina(request, 50)
+    # La fecha se ordena en la base; sirve de desempate para las demás columnas.
+    orden_fecha = (
+        ("fecha_intervencion", "id") if orden == "fecha" and not descendente
+        else ("-fecha_intervencion", "-id")
     )
+    mantenimientos = mantenimientos.order_by(*orden_fecha)
+    if filtros_columnas:
+        for clave, valor in filtros_columnas.items():
+            texto = texto_columna(valor)
+            mostrar = columnas[clave][1]
+            mantenimientos = [m for m in mantenimientos if texto in texto_columna(mostrar(m))]
+    if orden == "equipo":
+        mantenimientos = sorted(
+            mantenimientos, key=lambda m: orden_natural_placa(m.equipo.placa), reverse=descendente,
+        )
+    elif orden != "fecha":
+        mostrar = columnas[orden][1]
+        mantenimientos = sorted(
+            mantenimientos, key=lambda m: orden_natural(mostrar(m)), reverse=descendente,
+        )
+
+    page_obj, _ = paginar(request, mantenimientos, 50)
+    params = request.GET.copy()
+    params.pop("pp", None)
+    params.pop("page", None)
+    volver_lista = request.path + (f"?{params.urlencode()}" if params else "")
+    siguiente = ""
+    if page_obj.has_next():
+        params["page"] = page_obj.next_page_number()
+        siguiente = f"?{params.urlencode()}"
 
     contexto = {
         "mantenimientos": page_obj.object_list,
         "page_obj": page_obj,
-        "parametros": parametros,
+        "url_bloque_siguiente": siguiente,
+        "volver_lista": volver_lista,
+        "columnas": [
+            {
+                "clave": clave,
+                "titulo": titulo,
+                "filtro": filtros_columnas.get(clave, ""),
+                "orden": ("desc" if descendente else "asc") if clave == orden else "",
+            }
+            for clave, (titulo, _) in columnas.items()
+        ],
         "busqueda": busqueda,
         "tecnico_seleccionado": tecnico,
         "tipo_seleccionado": tipo,
@@ -522,7 +579,8 @@ def mantenimientos_lista(request):
         "total_equipos": Equipo.objects.filter(activo=True).count(),
         "hay_filtros": any([
             busqueda, tecnico, tipo, resultado, estado_final, fecha_desde,
-            fecha_hasta, origen, tipo_equipo,
+            fecha_hasta, origen, tipo_equipo, filtros_columnas,
+            orden != "fecha" or not descendente,
         ]),
         "hay_filtros_extra": any([
             tecnico, estado_final, fecha_desde, fecha_hasta, origen,

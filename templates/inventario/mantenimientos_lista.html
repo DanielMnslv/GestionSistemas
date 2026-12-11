@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% comment %}
 Historial de intervenciones con búsqueda y filtros por tipo, técnico, resultado, estado final y fechas (vista mantenimientos_lista, views.py).
 {% endcomment %}
@@ -7,7 +8,7 @@ Historial de intervenciones con búsqueda y filtros por tipo, técnico, resultad
 {% block body_class %}lista-fija-page{% endblock %}
 
 {% block content %}
-<div class="radios-page mant-page">
+<div class="radios-page mant-page mant-historial">
     {% include "inventario/_mant_cabecera.html" %}
 
     <section class="panel mant-filtros">
@@ -82,22 +83,50 @@ Historial de intervenciones con búsqueda y filtros por tipo, técnico, resultad
         <div class="panel-heading mant-resultado-cabeza">
             <div>
                 <h2>Intervenciones realizadas</h2>
-                <p>{{ total_resultados }} de {{ total_registros }} registro{{ total_registros|pluralize }} · las más recientes primero</p>
+                <p>{{ total_resultados }} de {{ total_registros }} registro{{ total_registros|pluralize }}</p>
             </div>
         </div>
-        <div class="table-wrap">
-            <table class="tabla-tarjetas mant-lista mant-hist">
+        <div class="table-wrap mant-hist-scroll" tabindex="0" role="region" aria-label="Historial desplazable de mantenimientos">
+            <table class="mant-lista mant-hist">
                 <thead>
-                    <tr><th>Equipo</th><th>Fecha</th><th>Tipo</th><th>Técnico</th><th>Trabajo realizado</th><th>Resultado</th><th>Estado final</th><th>Origen</th><th>Registrado por</th></tr>
+                    <tr>
+                        {% for columna in columnas %}
+                        <th scope="col"{% if columna.orden %} aria-sort="{% if columna.orden == 'asc' %}ascending{% else %}descending{% endif %}"{% endif %}>
+                            <button type="button" class="eq-columna{% if columna.filtro %} eq-columna-filtrada{% endif %}"
+                                    data-columna="{{ columna.clave }}" data-titulo="{{ columna.titulo }}"
+                                    data-filtro="{{ columna.filtro }}" data-orden="{{ columna.orden }}"
+                                    aria-haspopup="dialog" aria-controls="mant-columna-dialogo">
+                                {{ columna.titulo }}
+                                <span aria-hidden="true">{% if columna.orden == 'asc' %}↑{% elif columna.orden == 'desc' %}↓{% else %}▾{% endif %}</span>
+                                <span class="sr-only">, ordenar y filtrar{% if columna.filtro %}, filtro activo{% endif %}</span>
+                            </button>
+                        </th>
+                        {% endfor %}
+                    </tr>
                 </thead>
                 <tbody>
                     {% for item in mantenimientos %}
-                    <tr data-fila>
-                        <td class="tarjeta-titulo">{% include "inventario/_equipo_enlace.html" with equipo=item.equipo %}<span class="subtext">{{ item.equipo.get_tipo_display }} · {{ item.equipo.serial|default:"Sin serial" }}</span>{% include "inventario/_mant_acciones.html" with mantenimiento=item %}</td>
+                    <tr data-fila="{{ item.pk }}">
+                        <td class="tarjeta-titulo">
+                            <div class="mant-hist-identidad">
+                                {% include "inventario/_equipo_enlace.html" with equipo=item.equipo %}
+                                {% include "inventario/_mant_acciones.html" with mantenimiento=item volver_url=volver_lista %}
+                            </div>
+                            <span class="subtext">{{ item.equipo.get_tipo_display }} · {{ item.equipo.serial|default:"Sin serial" }}</span>
+                        </td>
                         <td data-label="Fecha">{% if item.origen_archivo %}{{ item.fecha_intervencion|date:"d/m/Y" }}{% else %}{{ item.fecha_intervencion|date:"d/m/Y H:i" }}{% endif %}</td>
                         <td data-label="Tipo">{{ item.get_tipo_display }}</td>
                         <td data-label="Técnico">{{ item.tecnico_responsable }}</td>
-                        <td data-label="Trabajo" class="mant-trabajo">{{ item.trabajo_realizado_completo|default:"—" }}</td>
+                        <td data-label="Trabajo" class="mant-trabajo">
+                            {% with trabajo=item.trabajo_realizado_completo %}
+                                {% if trabajo|length > 85 %}
+                                <details class="mant-trabajo-detalle">
+                                    <summary title="{{ trabajo }}">{{ trabajo|truncatechars:85 }}</summary>
+                                    <p>{{ trabajo|linebreaksbr }}</p>
+                                </details>
+                                {% else %}{{ trabajo|default:"—" }}{% endif %}
+                            {% endwith %}
+                        </td>
                         <td data-label="Resultado"><span class="mant-etiqueta mant-{{ item.resultado|lower }}">{{ item.get_resultado_display }}</span></td>
                         <td data-label="Estado final">{% if item.estado_final %}{{ item.get_estado_final_display }}{% else %}<span class="mant-sin-dato">Sin registrar</span>{% endif %}</td>
                         <td data-label="Origen">{% if item.origen_archivo %}<span class="mant-etiqueta mant-sin_mantenimiento">Histórico</span>{% else %}<span class="mant-etiqueta mant-info">JANO</span>{% endif %}</td>
@@ -108,80 +137,30 @@ Historial de intervenciones con búsqueda y filtros por tipo, técnico, resultad
                     {% endfor %}
                 </tbody>
             </table>
+            <div class="mant-continuacion">
+                <p role="status" hidden></p>
+                {% if url_bloque_siguiente %}<a href="{{ url_bloque_siguiente }}">Cargar más intervenciones</a>{% endif %}
+            </div>
         </div>
-        {% include "inventario/_mant_pie.html" with total=total_resultados %}
     </section>
 </div>
 
-{% include "inventario/_mant_ajuste_filas.html" with defecto=50 clave="mantHistPpIntento" %}
-<script>
-(function () {
-    // Filtrar sin recargar: al cambiar un filtro (incluidas las fechas) se pide la lista filtrada y solo se
-    // reemplazan los resultados. "Más filtros" queda abierto y se conserva "pp" (filas por página).
-    var form = document.querySelector(".mant-filtros form");
-    if (!form || !document.querySelector(".mant-resultados")) return;
-    var ultima = 0;
-
-    function urlDesdeFormulario() {
-        var url = new URL(window.location.href);
-        var pp = url.searchParams.get("pp");
-        var params = new URLSearchParams();
-        new FormData(form).forEach(function (v, k) { if (String(v).trim() !== "") params.append(k, v); });
-        if (pp) params.set("pp", pp);
-        url.search = params.toString();
-        return url.toString();
-    }
-    function reemplazar(sel, doc, fuera) {
-        var a = document.querySelector(sel), b = doc.querySelector(sel);
-        if (!a || !b) return;
-        if (fuera) a.replaceWith(b); else a.innerHTML = b.innerHTML;
-    }
-
-    window.cargarLista = function (destino, sinHistorial) {
-        var id = ++ultima;
-        var caja = document.querySelector(".mant-resultados .table-wrap");
-        if (caja) caja.style.opacity = "0.55";
-        fetch(destino, { headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
-            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
-            .then(function (html) {
-                if (id !== ultima) return; // llegó una respuesta más nueva
-                var doc = new DOMParser().parseFromString(html, "text/html");
-                reemplazar(".mant-resultado-cabeza", doc);
-                reemplazar(".mant-resultados tbody", doc);
-                reemplazar(".mant-pie", doc, true);
-                reemplazar(".mant-filtros .actions", doc);
-                if (!sinHistorial) history.pushState({ lista: 1 }, "", destino);
-            })
-            .catch(function () { window.location.href = destino; }) // si falla, recarga normal
-            .then(function () { if (id === ultima && caja) caja.style.opacity = ""; });
-    };
-
-    function aplicar() { window.cargarLista(urlDesdeFormulario()); }
-
-    // Selectores y fechas aplican al elegirlos; la búsqueda por texto, con Enter o "Buscar".
-    form.addEventListener("change", function (e) {
-        if (e.target.name && e.target.name !== "q") aplicar();
-    });
-    form.addEventListener("submit", function (e) { e.preventDefault(); aplicar(); });
-
-    // Paginación sin recarga
-    document.addEventListener("click", function (e) {
-        var a = e.target.closest(".mant-pie .eq-pag a");
-        if (!a) return;
-        e.preventDefault();
-        window.cargarLista(a.href);
-    });
-    // Limpiar: vacía los campos y conserva "pp"
-    document.addEventListener("click", function (e) {
-        var a = e.target.closest(".mant-filtros .actions a.btn-light");
-        if (!a) return;
-        e.preventDefault();
-        form.querySelectorAll("input:not([type=submit]), select").forEach(function (c) {
-            if (c.tagName === "SELECT") c.selectedIndex = 0; else c.value = "";
-        });
-        aplicar();
-    });
-    window.addEventListener("popstate", function () { window.location.reload(); });
-})();
-</script>
+<dialog id="mant-columna-dialogo" class="eq-columna-dialogo" aria-labelledby="mant-columna-titulo">
+    <h2 id="mant-columna-titulo"></h2>
+    <div class="eq-columna-acciones">
+        <button class="jx-btn" type="button" data-orden="asc">Orden ascendente</button>
+        <button class="jx-btn" type="button" data-orden="desc">Orden descendente</button>
+        <button class="jx-btn" type="button" data-orden="">Restaurar orden</button>
+    </div>
+    <form method="dialog">
+        <label for="mant-columna-texto">Filtrar por texto</label>
+        <input id="mant-columna-texto" type="search" maxlength="120" autocomplete="off" autofocus>
+        <div class="eq-columna-acciones">
+            <button class="jx-btn" type="button" data-cerrar>Cerrar</button>
+            <button class="jx-btn" type="button" data-limpiar>Quitar filtro</button>
+            <button class="jx-btn jx-btn-primary" type="submit">Aplicar filtro</button>
+        </div>
+    </form>
+</dialog>
+<script src="{% static 'js/historial-mantenimientos.js' %}?v=20261211a" defer></script>
 {% endblock %}

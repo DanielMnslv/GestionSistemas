@@ -6,7 +6,6 @@ ellas cuando el equipo es un radio.
 from collections import Counter
 from datetime import date
 import re
-from unicodedata import combining, normalize
 from urllib.parse import parse_qs, urlencode, urlparse
 
 from django.contrib import messages
@@ -50,7 +49,7 @@ from .models import (
     VerificacionPolitica,
 )
 from .permisos import puede, requiere_permiso
-from .google_sheet import clave_placa
+from .orden import orden_natural, orden_natural_placa, texto_columna
 from .radio_componentes import destinos_radio_para_transferencia
 from .views import filas_por_pagina, paginar, pide_modal
 
@@ -812,24 +811,11 @@ COLUMNAS_POR_TIPO = {
 
 
 def _clave_columna(titulo):
-    return re.sub(r"[^a-z0-9]+", "_", _texto_columna(titulo)).strip("_")
-
-
-def _texto_columna(valor):
-    return "".join(
-        c for c in normalize("NFD", str(valor).casefold()) if not combining(c)
-    )
-
-
-def _orden_columna(valor):
-    return tuple(
-        int(parte) if indice % 2 else parte
-        for indice, parte in enumerate(re.split(r"(\d+)", _texto_columna(valor)))
-    )
+    return re.sub(r"[^a-z0-9]+", "_", texto_columna(titulo)).strip("_")
 
 
 def _orden_equipo_por_placa(equipo):
-    return _orden_columna(clave_placa(equipo.placa)), equipo.placa, equipo.pk
+    return orden_natural_placa(equipo.placa), equipo.pk
 
 
 def _estado_columna(equipo):
@@ -863,11 +849,11 @@ def _columnas_equipos(tipo):
 def _aplicar_columnas(equipos, columnas, filtros, orden, direccion):
     def coincide(equipo, clave, texto):
         valor = columnas[clave][2](equipo)
-        return texto in _texto_columna(valor or "-")
+        return texto in texto_columna(valor or "-")
 
     filtrados = list(equipos)
     for clave, texto in filtros.items():
-        texto = _texto_columna(texto)
+        texto = texto_columna(texto)
         filtrados = [equipo for equipo in filtrados if coincide(equipo, clave, texto)]
     if orden == "placa":
         filtrados.sort(key=_orden_equipo_por_placa, reverse=direccion == "desc")
@@ -876,7 +862,7 @@ def _aplicar_columnas(equipos, columnas, filtros, orden, direccion):
     if orden and orden != "placa":
         valor = columnas[orden][2]
         filtrados.sort(
-            key=lambda e: _orden_columna(valor(e) or "-"),
+            key=lambda e: orden_natural(valor(e) or "-"),
             reverse=direccion == "desc",
         )
     return filtrados

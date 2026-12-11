@@ -1937,12 +1937,38 @@ class PaginacionListasTests(TestCase):
                 registrado_por=self.usuario,
             )
 
-    def test_mantenimientos_muestra_50_por_pagina(self):
-        respuesta = self.client.get(reverse("inventario:mantenimientos_lista"))
+    def test_historial_carga_bloques_de_50_y_conserva_el_orden(self):
+        url = reverse("inventario:mantenimientos_lista")
+        respuesta = self.client.get(url, {"pp": 3})
 
         self.assertEqual(len(respuesta.context["mantenimientos"]), 50)
         self.assertEqual(respuesta.context["total_resultados"], 60)
-        self.assertContains(respuesta, "de 2")
+        self.assertContains(respuesta, "Cargar más intervenciones")
+        self.assertContains(respuesta, 'aria-sort="descending"')
+
+        respuesta = self.client.get(url, {"orden": "equipo", "direccion": "asc", "q": "Limpieza"})
+        self.assertEqual(
+            [m.equipo.placa for m in respuesta.context["mantenimientos"]],
+            [f"RAD-{numero:03d}" for numero in range(50)],
+        )
+        siguiente = self.client.get(url + respuesta.context["url_bloque_siguiente"])
+        self.assertEqual(
+            [m.equipo.placa for m in siguiente.context["mantenimientos"]],
+            [f"RAD-{numero:03d}" for numero in range(50, 60)],
+        )
+        self.assertNotContains(siguiente, "Cargar más intervenciones")
+
+    def test_historial_filtra_por_texto_visible_en_mas_de_una_columna(self):
+        esperado = MantenimientoEquipo.objects.get(equipo__placa="RAD-000")
+        MantenimientoEquipo.objects.filter(pk=esperado.pk).update(
+            tecnico_responsable="José Torres", trabajo_realizado="Revisión de antena",
+        )
+        respuesta = self.client.get(reverse("inventario:mantenimientos_lista"), {
+            "col_tecnico": "jose", "col_trabajo": "revision", "col_origen": "jano",
+        })
+        self.assertEqual(list(respuesta.context["mantenimientos"]), [esperado])
+        self.assertContains(respuesta, "filtro activo")
+        self.assertNotContains(respuesta, "Cargar más intervenciones")
 
 
 class GestionRadiosTests(TestCase):

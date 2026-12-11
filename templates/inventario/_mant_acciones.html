@@ -12,7 +12,7 @@ se quiere volver a una pestaña, "volver_a" (por ejemplo "#mantenimientos").
     <form method="post" action="{% url 'inventario:mantenimiento_borrar' mantenimiento.pk %}"
           onsubmit="return confirm('¿Borrar la intervención de {{ mantenimiento.equipo.placa|escapejs }} del {{ mantenimiento.fecha_intervencion|date:"d/m/Y H:i" }}? Esta acción no se puede deshacer.');">
         {% csrf_token %}
-        <input type="hidden" name="siguiente" value="{{ request.get_full_path }}{{ volver_a|default:'' }}">
+        <input type="hidden" name="siguiente" value="{{ volver_url|default:request.get_full_path }}{{ volver_a|default:'' }}">
         <button type="submit" class="mant-accion mant-accion-borrar">Borrar</button>
     </form>
 </div>
