@@ -567,6 +567,15 @@ class MantenimientoEquipo(models.Model):
         Si esta es la intervención más reciente, el equipo queda «Operativo»
         o «No operativo» según su estado final.
         """
+        campos = kwargs.get("update_fields")
+        if (
+            self.tipo == self.Tipo.PREVENTIVO
+            and not (self.motivo or "").strip()
+            and (campos is None or {"tipo", "motivo"}.intersection(campos))
+        ):
+            self.motivo = self.Tipo.PREVENTIVO.label
+            if campos is not None:
+                kwargs["update_fields"] = {*campos, "motivo"}
         # Las casillas son la fuente de verdad de las actividades estructuradas.
         # Sincronizarlas siempre evita que un texto anterior o vacío oculte lo
         # que se marcó en el formulario.

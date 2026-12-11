@@ -3510,6 +3510,30 @@ class MantenimientoSinTicketsTests(TestCase):
         self.assertEqual(mantenimiento.recibido_por_nombre, "Persona que recibe")
         self.assertEqual(mantenimiento.firma_recibido, FIRMA_PRUEBA)
 
+    def test_motivo_preventivo_de_impresora_se_completa_si_esta_vacio(self):
+        impresora = Equipo.objects.create(placa="IMP--10", tipo=Equipo.Tipo.IMPRESORA)
+        url = reverse("inventario:mantenimiento_crear")
+        for motivo, esperado in (
+            ("   ", "Mantenimiento preventivo"),
+            ("Revisión trimestral de rodillos", "Revisión trimestral de rodillos"),
+        ):
+            with self.subTest(motivo=motivo):
+                respuesta = self.client.post(url, {
+                    "equipo": impresora.pk,
+                    "tipo_equipo": Equipo.Tipo.IMPRESORA,
+                    "fecha_intervencion": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+                    "tipo": MantenimientoEquipo.Tipo.PREVENTIVO,
+                    "tecnico_responsable": "Yeiver Arcenio Prada Fierro",
+                    "motivo": motivo,
+                    "actividades_preventivas": ["impresora_limpieza"],
+                    "resultado": "SOLUCIONADO", "estado_final": "OPERATIVO",
+                    "recibido_por_nombre": "Persona que recibe",
+                    "firma_recibido": FIRMA_PRUEBA,
+                }, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+                self.assertEqual(respuesta.json(), {"ok": True})
+                mantenimiento = MantenimientoEquipo.objects.filter(equipo=impresora).latest("pk")
+                self.assertEqual(mantenimiento.motivo, esperado)
+
     def test_intervencion_no_se_guarda_sin_firma_de_quien_recibe(self):
         respuesta = self.client.post(reverse("inventario:mantenimiento_crear"), {
             "equipo": self.pc.pk,
