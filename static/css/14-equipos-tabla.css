@@ -31,18 +31,31 @@
     .eq-split.has-ficha { grid-template-columns: minmax(0, 1fr); }
 
     .eq-split .col-extra { display: none; }
+
+    .eq-lista.eq-tabla-wrap { max-height: 64dvh; }
 }
 
 /* ---------- Tabla ---------- */
 .eq-tabla-wrap { padding: 0 8px 8px; gap: 0; }
 
-.eq-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.eq-tabla { flex: none; width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+
+@media (min-width: 1200px) {
+    #eq-resumen .jx-head { align-items: center; margin-bottom: 8px; }
+    .eq-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+    .eq-titulo .jx-back,
+    .eq-titulo p { margin: 0; }
+}
+
+@media (min-width: 901px) and (min-height: 560px) {
+    .lista-fija-page .eq-split { margin-bottom: 8px; }
+}
 
 .eq-tabla thead th {
     position: sticky;
     top: 0;
     z-index: 1;
-    padding: 9px 12px;
+    padding: 6px 9px;
     background: #E3E7F7;
     border-bottom: 1px solid #C9CEE8;
     color: #59608A;
@@ -56,7 +69,7 @@
 
 .eq-tabla td {
     max-width: 260px;
-    padding: 9px 12px;
+    padding: 4px 9px;
     border-bottom: 1px solid #D5D9EF;
     color: #2A2F63;
     overflow: hidden;
@@ -64,6 +77,11 @@
     white-space: nowrap;
     vertical-align: middle;
 }
+
+.eq-continuacion { text-align: center; }
+.eq-carga-estado,
+.eq-cargar-mas { margin: 0; padding: 8px; font-size: .875rem; }
+.eq-cargar-mas { display: inline-block; }
 
 .eq-columna {
     display: inline-flex;

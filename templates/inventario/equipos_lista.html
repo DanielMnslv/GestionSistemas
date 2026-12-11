@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% comment %}
-Lista principal de equipos y radios: pestañas por tipo, filtros, búsqueda, paginación y la ficha que se abre en un marco al elegir una fila.
+Lista principal de equipos y radios: pestañas por tipo, filtros, búsqueda, desplazamiento continuo y ficha por fila.
 Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentados en esa vista.
 {% endcomment %}
 
@@ -16,7 +16,7 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
 
     <div id="eq-resumen">
         <div class="jx-head jx-head-compact">
-            <div>
+            <div class="eq-titulo">
                 <a class="jx-back" href="{% url 'inventario:equipos_inicio' %}"><svg class="jx-i"><use href="#i-arrow"/></svg>Equipos</a>
                 <h1>{{ titulo_lista }}</h1>
                 <p>{{ total_resultados }} equipo{{ total_resultados|pluralize }}{% if n_filtros %} con los filtros aplicados{% else %} activos en el inventario{% endif %}</p>
@@ -118,7 +118,7 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
     <div class="eq-split">
         <div class="eq-izq">
         <section class="eq-lista-card" aria-label="Equipos">
-            <div class="eq-lista eq-tabla-wrap">
+            <div class="eq-lista eq-tabla-wrap" tabindex="0" role="region" aria-label="Listado desplazable de equipos">
                 <table class="eq-tabla" aria-label="Lista de equipos. Elige una fila para ver su ficha">
                     <thead>
                         <tr>
@@ -157,29 +157,11 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                         {% endfor %}
                     </tbody>
                 </table>
+                <div class="eq-continuacion">
+                    <p class="eq-carga-estado" role="status" hidden></p>
+                    {% if url_bloque_siguiente %}<a class="eq-cargar-mas" href="{{ url_bloque_siguiente }}">Cargar más equipos</a>{% endif %}
+                </div>
             </div>
-            {% if page_obj.paginator.num_pages > 1 %}
-            <nav class="eq-pag" aria-label="Paginación">
-                {% if page_obj.has_previous %}
-                <a href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page=1" title="Primera página" aria-label="Primera página"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6l-6 6 6 6M7 6v12"/></svg></a>
-                <a href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.previous_page_number }}" title="Anterior" aria-label="Página anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
-                {% else %}
-                <span class="off" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 6l-6 6 6 6M7 6v12"/></svg></span>
-                <span class="off" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span>
-                {% endif %}
-                <label class="eq-pag-ir">
-                    <input type="number" id="eq-pag-input" min="1" max="{{ page_obj.paginator.num_pages }}" value="{{ page_obj.number }}" aria-label="Ir a la página">
-                    <span>de {{ page_obj.paginator.num_pages }}</span>
-                </label>
-                {% if page_obj.has_next %}
-                <a href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.next_page_number }}" title="Siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-                <a href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.paginator.num_pages }}" title="Última página" aria-label="Última página"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l6 6-6 6M17 6v12"/></svg></a>
-                {% else %}
-                <span class="off" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
-                <span class="off" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 6l6 6-6 6M17 6v12"/></svg></span>
-                {% endif %}
-            </nav>
-            {% endif %}
         </section>
         </div>
 
@@ -581,7 +563,7 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
         activar(boton.closest(".pf"), tabs[j], true);
     });
 
-    // La página se recarga (al guardar, o al ajustar las filas a la pantalla): se vuelve a la pestaña
+    // Al recargar la página se vuelve a la pestaña
     // de consulta en que estaba la persona. Editar y Dar de baja no se restauran a propósito.
     var visible = panel.querySelector(".pf:not([hidden])");
     if (visible) {
@@ -591,56 +573,6 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
             visible.querySelector('.pf-tab[data-pf-tab="' + guardada + '"]');
         if (destinoTab) activar(visible, destinoTab, false);
     }
-})();
-</script>
-<script>
-(function () {
-    // Calcula cuántas filas caben en pantalla y recarga una vez con ?pp=N.
-    if (!window.matchMedia("(min-width: 901px) and (min-height: 560px)").matches) return;
-    function ajustar() {
-        var caja = document.querySelector(".eq-lista");
-        var filas = caja && caja.querySelectorAll(".eq-fila");
-        if (!filas || !filas.length) return;
-        // Se mide la fila más alta y el encabezado de la tabla (que no es una fila).
-        var alto = 0;
-        Array.prototype.forEach.call(filas, function (f) { alto = Math.max(alto, f.offsetHeight); });
-        var cab = caja.querySelector("thead");
-        var libre = caja.clientHeight - (cab ? cab.offsetHeight : 0) - 8;
-        var n = Math.max(3, Math.min(50, Math.floor(libre / alto)));
-        var url = new URL(window.location.href);
-        var actual = parseInt(url.searchParams.get("pp") || "8", 10);
-        var clave = "equiposPpIntento";
-        if (n === actual) { sessionStorage.removeItem(clave); return; }
-        if (sessionStorage.getItem(clave) === String(n)) return;
-        sessionStorage.setItem(clave, String(n));
-        // Se conserva la posición: la página nueva empieza en el mismo equipo que se veía.
-        var pagina = parseInt(url.searchParams.get("page") || "1", 10) || 1;
-        var nueva = Math.floor(((pagina - 1) * actual) / n) + 1;
-        url.searchParams.set("pp", n);
-        if (nueva > 1) url.searchParams.set("page", nueva); else url.searchParams.delete("page");
-        window.location.replace(url.toString());
-    }
-    // Se espera a que carguen las fuentes: cambian la altura de las filas.
-    var listo = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-    listo.then(function () { window.requestAnimationFrame(ajustar); });
-})();
-</script>
-<script>
-(function () {
-    function ir(entrada) {
-        var n = parseInt(entrada.value, 10);
-        var max = parseInt(entrada.max, 10);
-        if (isNaN(n)) return;
-        n = Math.max(1, Math.min(max, n));
-        var url = new URL(window.location.href);
-        url.searchParams.set("page", n);
-        if (window.eqCargar) window.eqCargar(url.toString()); else window.location.href = url.toString();
-    }
-    document.addEventListener("keydown", function (e) {
-        if (e.target.id === "eq-pag-input" && e.key === "Enter") { e.preventDefault(); ir(e.target); }
-    });
-    document.addEventListener("change", function (e) { if (e.target.id === "eq-pag-input") ir(e.target); });
-    document.addEventListener("focusin", function (e) { if (e.target.id === "eq-pag-input") e.target.select(); });
 })();
 </script>
 <script>
@@ -664,11 +596,19 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
 </script>
 <script>
 (function () {
-    // Filtrar sin recargar: se pide la página filtrada y solo se reemplaza lo que cambia
-    // (tabla, contador, paginación y fichas). El panel de filtros queda abierto.
+    // Los filtros reinician el listado. El desplazamiento añade bloques al final.
     var form = document.getElementById("eq-form");
     if (!form) return;
     var ultima = 0;
+    var tabla = document.querySelector(".eq-lista");
+    var continuacion = tabla.querySelector(".eq-continuacion");
+    var actualizando = false;
+    var cargandoBloque = false;
+    var observador = typeof IntersectionObserver === "function" && new IntersectionObserver(
+        function (entradas) {
+            if (entradas.some(function (entrada) { return entrada.isIntersecting; })) cargarBloque();
+        }
+    );
     var dialogo = document.getElementById("eq-columna-dialogo");
     var textoColumna = document.getElementById("eq-columna-texto");
     var botonQuitarFiltro = document.getElementById("eq-columna-limpiar");
@@ -676,15 +616,12 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
 
     function urlDesdeFormulario() {
         var url = new URL(window.location.href);
-        var pp = url.searchParams.get("pp");
         var datos = new FormData(form);
         var params = new URLSearchParams();
         datos.forEach(function (v, k) { if (v !== "" || k === "estado") params.append(k, v); });
         url.searchParams.forEach(function (v, k) {
             if (k === "orden" || k === "direccion" || k.startsWith("col_")) params.set(k, v);
         });
-        // Los selectores con form="eq-form" también entran en FormData; "page" se reinicia.
-        if (pp) params.set("pp", pp);
         url.search = params.toString();
         return url.toString();
     }
@@ -694,18 +631,73 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
         if (a && b) a.innerHTML = b.innerHTML;
     }
 
-    window.eqCargar = function (destino, sinHistorial) {
-        var id = ++ultima;
-        var tabla = document.querySelector(".eq-lista");
-        var temporizador = setTimeout(function () { if (tabla) tabla.style.opacity = "0.6"; }, 250);
-        fetch(destino, { headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
+    function leerListado(destino) {
+        return fetch(destino, { headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
             .then(function (r) {
                 if (!r.ok) throw new Error(r.status);
                 return r.text();
             })
             .then(function (html) {
-                if (id !== ultima) return; // llegó una respuesta más nueva
                 var doc = new DOMParser().parseFromString(html, "text/html");
+                if (!doc.querySelector(".eq-continuacion")) throw new Error("Listado no disponible");
+                return doc;
+            });
+    }
+
+    function vigilarBloque() {
+        if (!observador) return;
+        observador.disconnect();
+        if (continuacion.querySelector(".eq-cargar-mas")) observador.observe(continuacion);
+    }
+
+    async function cargarBloque() {
+        var enlace = continuacion.querySelector(".eq-cargar-mas");
+        if (!enlace || cargandoBloque || actualizando) return;
+        cargandoBloque = true;
+        if (observador) observador.disconnect();
+        var id = ultima;
+        var estado = continuacion.querySelector(".eq-carga-estado");
+        estado.hidden = false;
+        estado.textContent = "Cargando equipos…";
+        try {
+            var doc = await leerListado(enlace.href);
+            if (id !== ultima) return;
+            var cuerpo = tabla.querySelector("tbody");
+            var panel = document.getElementById("eq-panel");
+            var nuevas = Array.from(doc.querySelectorAll(".eq-fila")).filter(function (fila) {
+                return !document.getElementById(fila.dataset.ficha);
+            });
+            nuevas.forEach(function (fila) {
+                panel.append(doc.getElementById(fila.dataset.ficha));
+                cuerpo.append(fila);
+            });
+            var devolverFoco = document.activeElement === enlace;
+            cambiar(".eq-continuacion", doc);
+            if (devolverFoco && nuevas.length) nuevas[0].focus();
+            vigilarBloque();
+        } catch (e) {
+            if (id === ultima) estado.textContent = "No se pudieron cargar más equipos. Puedes reintentar.";
+        } finally {
+            if (id === ultima) cargandoBloque = false;
+        }
+    }
+
+    continuacion.addEventListener("click", function (evento) {
+        if (!evento.target.closest(".eq-cargar-mas") || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
+        evento.preventDefault();
+        cargarBloque();
+    });
+    vigilarBloque();
+
+    window.eqCargar = function (destino, sinHistorial) {
+        var id = ++ultima;
+        actualizando = true;
+        cargandoBloque = false;
+        if (observador) observador.disconnect();
+        var temporizador = setTimeout(function () { tabla.style.opacity = "0.6"; }, 250);
+        leerListado(destino)
+            .then(function (doc) {
+                if (id !== ultima) return; // llegó una respuesta más nueva
                 var cabeceraActiva = document.activeElement.dataset.eqColumna;
                 cambiar(".eq-lista thead", doc);
                 cambiar(".eq-lista tbody", doc);
@@ -717,11 +709,7 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                     var actual = document.querySelector('[form="eq-form"][name="' + nuevo.name + '"]');
                     if (actual && actual !== document.activeElement) actual.value = nuevo.value;
                 });
-                // Paginación: puede aparecer o desaparecer según el resultado
-                var pagNueva = doc.querySelector(".eq-pag"), pagVieja = document.querySelector(".eq-pag");
-                if (pagVieja && pagNueva) pagVieja.innerHTML = pagNueva.innerHTML;
-                else if (pagVieja) pagVieja.remove();
-                else if (pagNueva) document.querySelector(".eq-lista-card").appendChild(pagNueva);
+                cambiar(".eq-continuacion", doc);
                 // Contador de filtros activos sobre el botón
                 var btn = document.getElementById("eq-filtro-btn");
                 if (btn) {
@@ -733,8 +721,7 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                 // fila de la nueva lista. Si no hay filas, se cierra.
                 var split = document.querySelector(".eq-split");
                 var habiaFicha = split && split.classList.contains("has-ficha");
-                var cuerpo = document.querySelector(".eq-lista");
-                if (cuerpo) cuerpo.scrollTop = 0;
+                tabla.scrollTop = 0;
                 var primera = document.querySelector(".eq-lista .eq-fila");
                 if (habiaFicha && primera) {
                     primera.click();
@@ -747,8 +734,14 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                     document.querySelector('[data-eq-columna="' + cabeceraActiva + '"]')?.focus();
                 }
             })
-            .catch(function () { window.location.href = destino; }) // si algo falla, recarga normal
-            .then(function () { clearTimeout(temporizador); if (tabla) tabla.style.opacity = ""; });
+            .catch(function () { if (id === ultima) window.location.href = destino; })
+            .finally(function () {
+                clearTimeout(temporizador);
+                if (id !== ultima) return;
+                actualizando = false;
+                tabla.style.opacity = "";
+                vigilarBloque();
+            });
     };
 
     document.addEventListener("click", function (e) {
@@ -814,13 +807,6 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
         window.eqCargar(a.href);
     });
 
-    // Paginación sin recarga
-    document.addEventListener("click", function (e) {
-        var a = e.target.closest(".eq-pag a");
-        if (!a) return;
-        e.preventDefault();
-        window.eqCargar(a.href);
-    });
     // Botón Limpiar
     document.addEventListener("click", function (e) {
         var a = e.target.closest(".eq-filtros-acc a");

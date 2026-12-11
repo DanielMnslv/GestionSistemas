@@ -2438,7 +2438,7 @@ class InventarioEquiposVistasTests(TestCase):
         )
         self.assertEqual(respuesta.context["total_resultados"], 1)
 
-    def test_cabeceras_filtran_y_ordenan_antes_de_paginar_y_exportar(self):
+    def test_cabeceras_filtran_y_ordenan_antes_de_cargar_bloques_y_exportar(self):
         from io import BytesIO
         from openpyxl import load_workbook
         from inventario.models import DetalleComputador
@@ -2452,17 +2452,28 @@ class InventarioEquiposVistasTests(TestCase):
             DetalleComputador.objects.create(
                 equipo=equipo, sistema_operativo="Linux" if numero != 9 else "Windows",
             )
+        Equipo.objects.bulk_create([
+            Equipo(placa=f"PC--{numero:02}", tipo=Equipo.Tipo.COMPUTADOR)
+            for numero in range(12, 43)
+        ])
 
         url = reverse("inventario:equipos_lista")
         parametros = {
-            "tipo": Equipo.Tipo.COMPUTADOR, "pp": 3, "orden": "placa", "direccion": "desc",
+            "tipo": Equipo.Tipo.COMPUTADOR, "pp": 12, "orden": "placa", "direccion": "desc",
         }
         respuesta = self.client.get(url, parametros)
         self.assertEqual(
             [equipo.placa for equipo in respuesta.context["equipos"]],
-            ["PC--11", "PC--09", "PC--06"],
+            [f"PC--{numero:02}" for numero in range(42, 12, -1)],
         )
         self.assertContains(respuesta, 'aria-sort="descending"')
+        self.assertContains(respuesta, 'class="eq-cargar-mas"')
+        siguiente = self.client.get(respuesta.context["url_bloque_siguiente"])
+        self.assertEqual(
+            [equipo.placa for equipo in siguiente.context["equipos"]],
+            ["PC--12", "PC--11", "PC--09", "PC--06", "PC--04", "PC--02"],
+        )
+        self.assertNotContains(siguiente, 'class="eq-cargar-mas"')
 
         parametros.update(col_responsable="jose", col_sistema="linux")
         respuesta = self.client.get(url, parametros)
@@ -2475,6 +2486,18 @@ class InventarioEquiposVistasTests(TestCase):
         exportacion = self.client.get(url, {**parametros, "exportar": "xlsx"})
         hoja = load_workbook(BytesIO(exportacion.content)).active
         self.assertEqual([fila[0] for fila in hoja.iter_rows(min_row=2, values_only=True)], placas)
+
+    def test_categoria_pequena_muestra_todos_los_equipos_en_el_primer_bloque(self):
+        self.client.force_login(self.consulta)
+        Equipo.objects.bulk_create([
+            Equipo(placa=f"ESC-0{numero}", tipo=Equipo.Tipo.ESCANER)
+            for numero in range(1, 4)
+        ])
+        respuesta = self.client.get(
+            reverse("inventario:equipos_lista"), {"tipo": Equipo.Tipo.ESCANER}
+        )
+        self.assertEqual(len(respuesta.context["equipos"]), 3)
+        self.assertNotContains(respuesta, 'class="eq-cargar-mas"')
 
     def test_observaciones_se_muestran_y_se_pueden_buscar(self):
         from io import BytesIO

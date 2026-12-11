@@ -1067,12 +1067,8 @@ def equipos_lista(request):
         "url": _url_lista(seleccion, tipo=valor), "activo": tipo == valor,
     } for valor, etiqueta in Equipo.Tipo.choices if conteo_tipos.get(valor) or tipo == valor]
 
-    try:
-        por_pagina = max(3, min(50, int(request.GET.get("pp", 8))))
-    except ValueError:
-        por_pagina = 8
-    page_obj, parametros = paginar(
-        request, consulta if ordenados is None else ordenados, por_pagina
+    page_obj, _ = paginar(
+        request, consulta if ordenados is None else ordenados, 30
     )
     radios_equipo = {
         equipo.pk: getattr(equipo, "radio", None)
@@ -1153,7 +1149,10 @@ def equipos_lista(request):
         "puede_registrar": puede(request.user, permiso_registrar),
         "equipos": page_obj.object_list,
         "page_obj": page_obj,
-        "parametros": parametros,
+        "url_bloque_siguiente": (
+            _url_lista(seleccion, page=page_obj.next_page_number())
+            if page_obj.has_next() else ""
+        ),
         "total_resultados": page_obj.paginator.count,
         "busqueda": busqueda,
         "tipo_seleccionado": tipo,
