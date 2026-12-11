@@ -287,7 +287,7 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                     <h3>Componentes · {{ equipo.ficha.componentes_con }} de {{ equipo.ficha.componentes|length }}</h3>
                     <ul class="pf-chips">
                         {% for c in equipo.ficha.componentes %}
-                        <li class="pf-chip pf-chip-{{ c.clase }}" title="{{ c.nombre }}: {{ c.texto }}"><span class="pf-chip-nom">{{ c.nombre }}</span>{% if c.estado and c.estado.0 != "No aplica" %}<small class="pf-chip-est pf-chip-est-{{ c.estado.1 }}">{% if c.estado.0 == "Sin dato" %}-{% else %}{{ c.estado.0 }}{% endif %}</small>{% elif c.clase == "q" %}<small class="pf-chip-est pf-chip-est-amber">-</small>{% endif %}</li>
+                        <li class="pf-chip pf-chip-{{ c.clase }}" title="{{ c.nombre }}: {{ c.texto }}"><span class="pf-chip-nom">{{ c.nombre }}{% if c.detalle_presencia %} ({{ c.detalle_presencia }}){% endif %}</span>{% if c.estado and c.estado.0 != "No aplica" %}<small class="pf-chip-est pf-chip-est-{{ c.estado.1 }}">{% if c.estado.0 == "Sin dato" %}-{% else %}{{ c.estado.0 }}{% endif %}</small>{% elif c.clase == "q" %}<small class="pf-chip-est pf-chip-est-amber">-</small>{% endif %}</li>
                         {% endfor %}
                     </ul>
                     {% if equipo.ficha.notas_componentes %}

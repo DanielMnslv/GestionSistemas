@@ -433,6 +433,7 @@ def ficha_modal(equipo, usuario):
                 "nombre": nombre, "tiene": tiene, "estado": est,
                 "faltan": faltan, "nota": nota,
                 "clase": clase, "icono": icono, "texto": texto,
+                "detalle_presencia": detalle if presente else "",
             })
 
         fila("Radio", None, radio.estado_radio)
@@ -1093,6 +1094,12 @@ def equipo_pestanas(request, placa):
             and request.GET.get("pestanas_radio") == "1"
         ):
             radio = equipo.radio
+            if request.GET.get("radio_guardado") == "1":
+                return render(request, "inventario/radio_edicion_guardada.html", {
+                    "volver": reverse("inventario:equipos_lista") + "?" + urlencode({
+                        "q": equipo.placa, "estado": "",
+                    }),
+                })
             asignaciones = list(radio.asignaciones.select_related(
                 "entregado_por", "recibido_por"
             ).order_by("-fecha_entrega", "-id"))

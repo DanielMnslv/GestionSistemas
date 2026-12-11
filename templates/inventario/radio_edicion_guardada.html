@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Volver al resumen del radio</title>
+</head>
+<body>
+    <a id="volver-al-resumen" href="{{ volver }}" target="_top">Volver al resumen del radio</a>
+    <script>
+    // El resumen vive en la página principal. Al recargarla conserva la
+    // selección de la ficha y muestra la confirmación que guardó Django.
+    if (window.parent !== window && window.parent.document.getElementById("eq-panel")) {
+        window.parent.location.reload();
+    } else {
+        window.location.replace(document.getElementById("volver-al-resumen").href);
+    }
+    </script>
+</body>
+</html>

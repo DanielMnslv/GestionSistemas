@@ -896,14 +896,12 @@ class RadioForm(forms.ModelForm):
         # Las baterías conservan presencia independiente; el modelo solo
         # dispone de un estado compartido para ambas.
         for campo in ("bateria_1", "bateria_2"):
-            self.fields[campo] = forms.NullBooleanField(
-                label=self.Meta.labels.get(campo, campo.capitalize()),
-                required=False,
-                widget=forms.Select(choices=[
-                    ("unknown", "Sin dato"), ("true", "Sí tiene"),
-                    ("false", "No tiene"),
-                ]),
-            )
+            selector = forms.NullBooleanSelect()
+            selector.choices = [
+                ("unknown", "Sin dato"), ("true", "Sí tiene"),
+                ("false", "No tiene"),
+            ]
+            self.fields[campo].widget = selector
 
         if not self.instance.pk:
             # La placa (RJ) es el identificador del radio.

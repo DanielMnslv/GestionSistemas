@@ -145,7 +145,7 @@ def _volver_a_equipos(radio_id):
     return redirect(reverse("inventario:equipos_lista") + "?" + consulta)
 
 
-def _volver_a_pestana_radio(radio_id, pestana):
+def _volver_a_pestana_radio(radio_id, pestana, *, refrescar_resumen=False):
     """Redirige a la ficha del radio abierta en la pestaña indicada."""
     radio = get_object_or_404(
         Radio.objects.select_related("equipo"), pk=radio_id
@@ -153,8 +153,11 @@ def _volver_a_pestana_radio(radio_id, pestana):
     destino = reverse(
         "inventario:equipo_pestanas", args=[radio.equipo.placa]
     )
+    consulta = "embed=1&pestanas_radio=1"
+    if refrescar_resumen:
+        consulta += "&radio_guardado=1"
     return redirect(
-        f"{destino}?embed=1&pestanas_radio=1#{pestana}"
+        f"{destino}?{consulta}#{pestana}"
     )
 
 
@@ -210,7 +213,7 @@ def radio_editar(request, radio_id):
         formulario.save()
         messages.success(request, "Los datos del radio se actualizaron.")
         if request.POST.get("pestanas_radio") == "1":
-            return _volver_a_pestana_radio(radio.pk, "editar")
+            return _volver_a_pestana_radio(radio.pk, "editar", refrescar_resumen=True)
         return _volver_a_equipos(radio.pk)
 
     if request.POST.get("pestanas_radio") == "1":

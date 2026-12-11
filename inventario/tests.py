@@ -3823,23 +3823,37 @@ class FichaRadioPestanasTests(TestCase):
             fetch_redirect_response=False,
         )
 
-    def test_editar_desde_pestana_regresa_a_su_contenido_embebido(self):
+    def test_editar_desde_pestana_actualiza_el_resumen_y_conserva_las_baterias(self):
         self.client.force_login(self.encargado)
         url = reverse("inventario:radio_editar", args=[self.radio.pk])
         respuesta = self.client.post(url, {
             "placa": "RJ-20",
             "serial": "752ITC2000",
             "modelo": "DEP450",
+            "bateria_1": "true",
+            "bateria_2": "false",
             "pestanas_radio": "1",
         })
+        ficha = reverse("inventario:equipo_pestanas", args=[self.radio.equipo.placa])
         self.assertRedirects(
             respuesta,
-            reverse(
-                "inventario:equipo_pestanas",
-                args=[self.radio.equipo.placa],
-            ) + "?embed=1&pestanas_radio=1#editar",
+            ficha + "?embed=1&pestanas_radio=1&radio_guardado=1#editar",
             fetch_redirect_response=False,
         )
+        self.radio.refresh_from_db()
+        self.assertIs(self.radio.bateria_1, True)
+        self.assertIs(self.radio.bateria_2, False)
+
+        puente = self.client.get(respuesta.url)
+        self.assertContains(puente, "window.parent.location.reload()")
+        resumen = self.client.get(reverse("inventario:equipos_lista"), {"q": "RJ-20"})
+        self.assertContains(resumen, "Los datos del radio se actualizaron.")
+        self.assertContains(resumen, "Baterías (Sí · 1)")
+
+        editar = self.client.get(ficha, {"embed": "1", "pestanas_radio": "1"})
+        formulario = editar.context["formulario"]
+        self.assertIn('<option value="true" selected>', str(formulario["bateria_1"]))
+        self.assertIn('<option value="false" selected>', str(formulario["bateria_2"]))
 
     def test_edicion_invalida_conserva_el_asistente_y_los_errores(self):
         Radio.objects.create(serial="999ITC0001", placa="RJ-21")
