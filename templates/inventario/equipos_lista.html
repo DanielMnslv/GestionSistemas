@@ -122,13 +122,18 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                 <table class="eq-tabla" aria-label="Lista de equipos. Elige una fila para ver su ficha">
                     <thead>
                         <tr>
-                            <th scope="col">Placa</th>
-                            <th scope="col">Equipo</th>
-                            <th scope="col" class="col-extra">Responsable</th>
-                            {% if ver_cliente_puesto %}<th scope="col" class="col-extra">Cliente · Puesto</th>{% endif %}
-                            {% for titulo in columnas_tipo %}<th scope="col" class="col-extra">{{ titulo }}</th>{% endfor %}
-                            <th scope="col">Estado</th>
-                            <th scope="col" class="col-extra">Datos</th>
+                            {% for columna in cabeceras %}
+                            <th scope="col"{% if columna.extra %} class="col-extra"{% endif %}{% if columna.orden %} aria-sort="{% if columna.orden == 'asc' %}ascending{% else %}descending{% endif %}"{% endif %}>
+                                <button type="button" class="eq-columna{% if columna.filtro %} eq-columna-filtrada{% endif %}"
+                                        data-eq-columna="{{ columna.clave }}" data-titulo="{{ columna.titulo }}"
+                                        data-filtro="{{ columna.filtro }}" data-orden="{{ columna.orden }}"
+                                        aria-haspopup="dialog" aria-controls="eq-columna-dialogo">
+                                    {{ columna.titulo }}
+                                    <span aria-hidden="true">{% if columna.orden == 'asc' %}↑{% elif columna.orden == 'desc' %}↓{% else %}▾{% endif %}</span>
+                                    <span class="sr-only">, ordenar y filtrar{% if columna.filtro %}, filtro activo{% endif %}</span>
+                                </button>
+                            </th>
+                            {% endfor %}
                         </tr>
                     </thead>
                     <tbody>
@@ -382,6 +387,23 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
     </div>
 </div>
 {# Ventana «Transferir componentes» de los radios (botón [data-abrir-transferencia]). #}
+<dialog id="eq-columna-dialogo" class="eq-columna-dialogo" aria-labelledby="eq-columna-titulo">
+    <h2 id="eq-columna-titulo"></h2>
+    <div class="eq-columna-acciones">
+        <button class="jx-btn" type="button" data-eq-orden="asc">Orden ascendente</button>
+        <button class="jx-btn" type="button" data-eq-orden="desc">Orden descendente</button>
+        <button class="jx-btn" type="button" data-eq-orden="">Quitar orden</button>
+    </div>
+    <form id="eq-columna-filtro" method="dialog">
+        <label for="eq-columna-texto">Filtrar por texto</label>
+        <input id="eq-columna-texto" type="search" maxlength="120" autocomplete="off" autofocus>
+        <div class="eq-columna-acciones">
+            <button class="jx-btn" type="button" id="eq-columna-cerrar">Cerrar</button>
+            <button class="jx-btn" type="button" id="eq-columna-limpiar">Quitar filtro</button>
+            <button class="jx-btn jx-btn-primary" type="submit">Aplicar filtro</button>
+        </div>
+    </form>
+</dialog>
 <script src="{% static 'js/transferencia-componentes-radio.js' %}?v=20261117a" defer></script>
 <script>
 (function () {
@@ -647,6 +669,10 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
     var form = document.getElementById("eq-form");
     if (!form) return;
     var ultima = 0;
+    var dialogo = document.getElementById("eq-columna-dialogo");
+    var textoColumna = document.getElementById("eq-columna-texto");
+    var botonQuitarFiltro = document.getElementById("eq-columna-limpiar");
+    var columna;
 
     function urlDesdeFormulario() {
         var url = new URL(window.location.href);
@@ -654,6 +680,9 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
         var datos = new FormData(form);
         var params = new URLSearchParams();
         datos.forEach(function (v, k) { if (v !== "" || k === "estado") params.append(k, v); });
+        url.searchParams.forEach(function (v, k) {
+            if (k === "orden" || k === "direccion" || k.startsWith("col_")) params.set(k, v);
+        });
         // Los selectores con form="eq-form" también entran en FormData; "page" se reinicia.
         if (pp) params.set("pp", pp);
         url.search = params.toString();
@@ -677,6 +706,8 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
             .then(function (html) {
                 if (id !== ultima) return; // llegó una respuesta más nueva
                 var doc = new DOMParser().parseFromString(html, "text/html");
+                var cabeceraActiva = document.activeElement.dataset.eqColumna;
+                cambiar(".eq-lista thead", doc);
                 cambiar(".eq-lista tbody", doc);
                 cambiar(".eq-result-count", doc);
                 cambiar("#eq-panel", doc);
@@ -712,10 +743,54 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                     try { sessionStorage.removeItem("equipoSel"); } catch (e) {}
                 }
                 if (!sinHistorial) history.pushState({ eq: 1 }, "", destino);
+                if (cabeceraActiva) {
+                    document.querySelector('[data-eq-columna="' + cabeceraActiva + '"]')?.focus();
+                }
             })
             .catch(function () { window.location.href = destino; }) // si algo falla, recarga normal
             .then(function () { clearTimeout(temporizador); if (tabla) tabla.style.opacity = ""; });
     };
+
+    document.addEventListener("click", function (e) {
+        var boton = e.target.closest("[data-eq-columna]");
+        if (!boton) return;
+        columna = boton.dataset.eqColumna;
+        document.getElementById("eq-columna-titulo").textContent = boton.dataset.titulo;
+        textoColumna.value = boton.dataset.filtro;
+        botonQuitarFiltro.disabled = !boton.dataset.filtro;
+        dialogo.querySelectorAll("[data-eq-orden]").forEach(function (opcion) {
+            opcion.disabled = opcion.dataset.eqOrden === boton.dataset.orden;
+        });
+        dialogo.showModal();
+    });
+
+    function aplicarColumna(cambios) {
+        var url = new URL(urlDesdeFormulario());
+        Object.entries(cambios).forEach(function ([clave, valor]) {
+            if (valor) url.searchParams.set(clave, valor);
+            else url.searchParams.delete(clave);
+        });
+        dialogo.close();
+        window.eqCargar(url.toString());
+    }
+
+    dialogo.addEventListener("click", function (e) {
+        var boton = e.target.closest("[data-eq-orden]");
+        if (boton) {
+            var direccion = boton.dataset.eqOrden;
+            aplicarColumna({ orden: direccion ? columna : "", direccion: direccion });
+        }
+    });
+    document.getElementById("eq-columna-filtro").addEventListener("submit", function (e) {
+        e.preventDefault();
+        aplicarColumna({ ["col_" + columna]: textoColumna.value.trim() });
+    });
+    botonQuitarFiltro.addEventListener("click", function () {
+        aplicarColumna({ ["col_" + columna]: "" });
+    });
+    document.getElementById("eq-columna-cerrar").addEventListener("click", function () {
+        dialogo.close();
+    });
 
     // Cualquier filtro (select) dispara la carga; la búsqueda por texto, con Enter o "Buscar".
     form.addEventListener("submit", function (e) { e.preventDefault(); window.eqCargar(urlDesdeFormulario()); });

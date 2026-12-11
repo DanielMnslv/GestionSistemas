@@ -65,6 +65,43 @@
     vertical-align: middle;
 }
 
+.eq-columna {
+    display: inline-flex;
+    align-items: center;
+    gap: .3em;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.eq-columna:hover,
+.eq-columna-filtrada {
+    text-decoration: underline;
+    text-underline-offset: .22em;
+}
+
+.eq-columna-dialogo {
+    width: min(28rem, calc(100% - 2rem));
+    padding: 1.25rem;
+    border: 1px solid currentColor;
+    border-radius: .75rem;
+    background: Canvas;
+    color: CanvasText;
+}
+
+.eq-columna-dialogo::backdrop { background: rgb(13 18 40 / .4); }
+.eq-columna-dialogo h2 { margin: 0 0 .75rem; font-size: 1.15rem; }
+.eq-columna-dialogo label { display: block; margin-top: 1rem; font-weight: 600; }
+.eq-columna-dialogo input { width: 100%; margin: .35rem 0 .75rem; padding: .5rem; }
+.eq-columna-acciones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.eq-columna-acciones button:disabled { opacity: .55; cursor: default; }
+
 .eq-tabla .empty { padding: 24px 10px; text-align: center; color: #59608A; white-space: normal; }
 
 /* La fila ya no es un bloque flex: se restablece lo que traía la lista anterior. */

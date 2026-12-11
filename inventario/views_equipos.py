@@ -3,8 +3,10 @@
 Los radios tienen sus propias pantallas (views.py); aquí se redirige a
 ellas cuando el equipo es un radio.
 """
+from collections import Counter
 from datetime import date
 import re
+from unicodedata import combining, normalize
 from urllib.parse import parse_qs, urlencode, urlparse
 
 from django.contrib import messages
@@ -669,7 +671,7 @@ def _chips_filtros(seleccion):
     return chips
 
 
-def _exportar_equipos(equipos, seleccion):
+def _exportar_equipos(equipos, seleccion, ordenados=None):
     """Excel con exactamente los equipos que muestra la lista filtrada."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
@@ -689,10 +691,12 @@ def _exportar_equipos(equipos, seleccion):
     for celda in hoja[1]:
         celda.font = Font(bold=True, color="FFFFFF")
         celda.fill = PatternFill("solid", fgColor="2E3092")
-    filas = sorted(
-        equipos_con_estado(equipos.select_related("radio")),
-        key=lambda x: (x.tipo, x.placa),
-    )
+    filas = equipos_con_estado(equipos)
+    if ordenados is None:
+        filas = sorted(filas, key=lambda e: (e.tipo, e.placa))
+    else:
+        posiciones = {equipo.pk: indice for indice, equipo in enumerate(ordenados)}
+        filas = sorted((e for e in filas if e.pk in posiciones), key=lambda e: posiciones[e.pk])
     for e in filas:
         radio = getattr(e, "radio", None) if e.tipo == "RADIO" else None
         if radio is not None and radio.estado_radio:
@@ -801,6 +805,77 @@ COLUMNAS_POR_TIPO = {
 }
 
 
+def _clave_columna(titulo):
+    return re.sub(r"[^a-z0-9]+", "_", _texto_columna(titulo)).strip("_")
+
+
+def _texto_columna(valor):
+    return "".join(
+        c for c in normalize("NFD", str(valor).casefold()) if not combining(c)
+    )
+
+
+def _orden_columna(valor):
+    if isinstance(valor, int):
+        return valor
+    return tuple(
+        int(parte) if indice % 2 else parte
+        for indice, parte in enumerate(re.split(r"(\d+)", _texto_columna(valor)))
+    )
+
+
+def _estado_columna(equipo):
+    estado = (equipo.estado_texto or "-") if equipo.activo else "De baja"
+    return f"{estado} Revisar" if equipo.requiere_revision else estado
+
+
+def _columnas_equipos(tipo, usuario):
+    columnas = {
+        "placa": ("Placa", False, lambda e: e.placa),
+        "equipo": ("Equipo", False, lambda e: f"{e.marca} {e.modelo}".strip() or "-"),
+        "responsable": ("Responsable", True, lambda e: (
+            e.responsable_nombre or getattr(_rel(e, "radio"), "coordinador_zona", "")
+            or "Sin asignar"
+        )),
+    }
+    if tipo in ("", Equipo.Tipo.RADIO):
+        columnas["cliente_puesto"] = ("Cliente · Puesto", True, lambda e: " · ".join(
+            dato for dato in (
+                getattr(_rel(e, "radio"), "cliente_asignado", ""),
+                getattr(_rel(e, "radio"), "puesto_asignado", ""),
+            ) if dato
+        ) or "-")
+    for titulo, valor in COLUMNAS_POR_TIPO.get(tipo, []):
+        columnas[_clave_columna(titulo)] = (titulo, True, valor)
+    columnas["estado"] = ("Estado", False, _estado_columna)
+    columnas["datos"] = ("Datos", True, lambda e: (
+        ficha_modal(e, usuario)["faltantes"] if e.tipo == Equipo.Tipo.RADIO else 0
+    ))
+    return columnas
+
+
+def _aplicar_columnas(equipos, columnas, filtros, orden, direccion):
+    def coincide(equipo, clave, texto):
+        valor = columnas[clave][2](equipo)
+        if clave == "datos":
+            valor = (
+                f"{valor} falta{'n' if valor != 1 else ''}" if valor else "Completo"
+            )
+        return texto in _texto_columna(valor or "-")
+
+    filtrados = list(equipos)
+    for clave, texto in filtros.items():
+        texto = _texto_columna(texto)
+        filtrados = [equipo for equipo in filtrados if coincide(equipo, clave, texto)]
+    if orden:
+        valor = columnas[orden][2]
+        filtrados.sort(
+            key=lambda e: _orden_columna(valor(e) or (0 if orden == "datos" else "-")),
+            reverse=direccion == "desc",
+        )
+    return filtrados
+
+
 @login_required
 def equipos_lista(request):
     """Lista de equipos con búsqueda, filtros, pestañas por tipo y paginación.
@@ -811,6 +886,8 @@ def equipos_lista(request):
         estado: "activos" (por defecto), "baja" o vacío para todos.
         Además: estado operativo, asignación, disponibilidad, revisión,
         accesorios y datos incompletos.
+        col_<clave>: texto que debe contener la columna.
+        orden, direccion: columna activa y sentido (asc/desc).
 
     Con ``exportar`` descarga a Excel lo que está filtrado.
     """
@@ -948,10 +1025,37 @@ def equipos_lista(request):
         "revision": revision, "accesorios": accesorios, "datos": datos,
     }
 
+    columnas = _columnas_equipos(tipo, request.user)
+    filtros_columnas = {
+        clave: texto for clave in columnas
+        if (texto := request.GET.get(f"col_{clave}", "").strip()[:120])
+    }
+    orden = request.GET.get("orden", "")
+    if orden not in columnas:
+        orden = ""
+    direccion = "desc" if request.GET.get("direccion") == "desc" else "asc"
+    seleccion.update({f"col_{clave}": texto for clave, texto in filtros_columnas.items()})
+    if orden:
+        seleccion.update(orden=orden, direccion=direccion)
+    n_filtros += len(filtros_columnas)
+
+    consulta = orden_placa(equipos, "tipo")
+    ordenados = (
+        _aplicar_columnas(consulta, columnas, filtros_columnas, orden, direccion)
+        if filtros_columnas or orden else None
+    )
+    if filtros_columnas and not tipo:
+        conteo_tipos = Counter(equipo.tipo for equipo in ordenados)
     if request.GET.get("exportar") == "xlsx":
-        return _exportar_equipos(equipos, seleccion)
+        if filtros_columnas:
+            equipos = equipos.filter(pk__in=[e.pk for e in ordenados])
+        return _exportar_equipos(equipos, seleccion, ordenados)
 
     filtros_activos = _chips_filtros(seleccion)
+    filtros_activos.extend({
+        "texto": f"{columnas[clave][0]}: {texto}",
+        "quitar": _url_lista(seleccion, pp=request.GET.get("pp"), **{f"col_{clave}": ""}),
+    } for clave, texto in filtros_columnas.items())
     total_sin_tipo = sum(conteo_tipos.values())
     pestanas = [{
         "valor": "", "etiqueta": "Todos", "total": total_sin_tipo,
@@ -966,7 +1070,7 @@ def equipos_lista(request):
     except ValueError:
         por_pagina = 8
     page_obj, parametros = paginar(
-        request, orden_placa(equipos, "tipo"), por_pagina
+        request, consulta if ordenados is None else ordenados, por_pagina
     )
     radios_equipo = {
         equipo.pk: getattr(equipo, "radio", None)
@@ -1051,7 +1155,14 @@ def equipos_lista(request):
         "total_resultados": page_obj.paginator.count,
         "busqueda": busqueda,
         "tipo_seleccionado": tipo,
-        "columnas_tipo": [titulo for titulo, _ in columnas_tipo],
+        "cabeceras": [
+            {
+                "clave": clave, "titulo": titulo, "extra": extra,
+                "filtro": filtros_columnas.get(clave, ""),
+                "orden": direccion if clave == orden else "",
+            }
+            for clave, (titulo, extra, _) in columnas.items()
+        ],
         # Cliente · Puesto solo aplica a radios (y a la vista con todos los tipos).
         "ver_cliente_puesto": tipo in ("", Equipo.Tipo.RADIO),
         "estado_seleccionado": estado,

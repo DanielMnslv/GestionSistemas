@@ -2438,6 +2438,44 @@ class InventarioEquiposVistasTests(TestCase):
         )
         self.assertEqual(respuesta.context["total_resultados"], 1)
 
+    def test_cabeceras_filtran_y_ordenan_antes_de_paginar_y_exportar(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from inventario.models import DetalleComputador
+
+        self.client.force_login(self.consulta)
+        for numero, marca in [(4, "Acer"), (6, "Dell"), (9, "HP"), (11, "Lenovo")]:
+            equipo = Equipo.objects.create(
+                placa=f"PC--{numero:02}", tipo=Equipo.Tipo.COMPUTADOR, marca=marca,
+                responsable_nombre="José",
+            )
+            DetalleComputador.objects.create(
+                equipo=equipo, sistema_operativo="Linux" if numero != 9 else "Windows",
+            )
+
+        url = reverse("inventario:equipos_lista")
+        parametros = {
+            "tipo": Equipo.Tipo.COMPUTADOR, "pp": 3, "orden": "placa", "direccion": "desc",
+        }
+        respuesta = self.client.get(url, parametros)
+        self.assertEqual(
+            [equipo.placa for equipo in respuesta.context["equipos"]],
+            ["PC--11", "PC--09", "PC--06"],
+        )
+        self.assertContains(respuesta, 'aria-sort="descending"')
+
+        parametros.update(col_responsable="jose", col_sistema="linux")
+        respuesta = self.client.get(url, parametros)
+        placas = ["PC--11", "PC--06", "PC--04"]
+        self.assertEqual([equipo.placa for equipo in respuesta.context["equipos"]], placas)
+        self.assertEqual(respuesta.context["total_resultados"], 3)
+        self.assertContains(respuesta, 'data-eq-columna="sistema"')
+        self.assertContains(respuesta, "Sistema: linux")
+
+        exportacion = self.client.get(url, {**parametros, "exportar": "xlsx"})
+        hoja = load_workbook(BytesIO(exportacion.content)).active
+        self.assertEqual([fila[0] for fila in hoja.iter_rows(min_row=2, values_only=True)], placas)
+
     def test_licencia_oculta_para_consulta_y_visible_para_tecnico(self):
         url = reverse("inventario:equipo_pestanas", args=["PC--02"])
 
