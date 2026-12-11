@@ -109,9 +109,11 @@ Vista guardar_equipo (views_equipos.py). Al registrar ofrece «Guardar y entrega
                 {% include "inventario/_campo.html" with field=formulario.motivo_revision %}
             </div>
 
+            {% if formulario.sedes_opciones %}
             <datalist id="lista-sedes-equipo">
                 {% for sede in formulario.sedes_opciones %}<option value="{{ sede }}"></option>{% endfor %}
             </datalist>
+            {% endif %}
 
             <div class="ficha-form-actions">
                 <a class="ficha-form-button ficha-form-button-secondary"

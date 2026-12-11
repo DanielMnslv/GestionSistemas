@@ -1177,6 +1177,25 @@ class EquipoForm(forms.ModelForm):
             )
             if not self.is_bound and not self.initial.get("placa"):
                 self.initial["placa"] = placa_sugerida
+            for nombre in ("responsable_nombre", "responsable_cedula", "ubicacion"):
+                self.fields.pop(nombre)
+            self.fields["observaciones"].help_text = (
+                "Anota la ubicación y los detalles importantes del equipo. "
+                "Podrás encontrarlos desde el buscador."
+            )
+        else:
+            self._preparar_ubicacion_y_responsable()
+
+        revision_activa = (
+            self.data.get("requiere_revision") in {"on", "true", "1", "yes"}
+            if self.is_bound else self.instance.requiere_revision
+        )
+        self.fields["motivo_revision"].disabled = not revision_activa
+        for nombre, field in self.fields.items():
+            if nombre != "requiere_revision":
+                field.widget.attrs["class"] = "form-control"
+
+    def _preparar_ubicacion_y_responsable(self):
         # La sede se elige de la lista (sede principal y sedes de los puestos)
         # para que el equipo aparezca en el mapa "Dónde están los equipos".
         actual = (self.instance.ubicacion or "").strip()
@@ -1194,17 +1213,15 @@ class EquipoForm(forms.ModelForm):
             "autocomplete": "off",
         })
         self.fields["ubicacion"].help_text = "Con la sede, el equipo aparece en el mapa del inicio."
-        asignacion_activa = None
-        if self.instance.pk:
-            # La placa identifica al equipo en las importaciones y en T.MANT.
-            self.fields["placa"].disabled = True
-            asignacion_activa = (
-                self.instance.asignaciones
-                .filter(estado=AsignacionEquipo.Estado.ASIGNADO)
-                .select_related("funcionario")
-                .order_by("-fecha_entrega", "-id")
-                .first()
-            )
+        # La placa identifica al equipo en las importaciones y en T.MANT.
+        self.fields["placa"].disabled = True
+        asignacion_activa = (
+            self.instance.asignaciones
+            .filter(estado=AsignacionEquipo.Estado.ASIGNADO)
+            .select_related("funcionario")
+            .order_by("-fecha_entrega", "-id")
+            .first()
+        )
         self._responsable_manual = asignacion_activa is None
         self._responsables_por_valor = {}
         if asignacion_activa:
@@ -1279,14 +1296,6 @@ class EquipoForm(forms.ModelForm):
             if self._responsable_manual else
             "La identificación se toma de la persona vinculada a la asignación activa."
         )
-        revision_activa = (
-            self.data.get("requiere_revision") in {"on", "true", "1", "yes"}
-            if self.is_bound else self.instance.requiere_revision
-        )
-        self.fields["motivo_revision"].disabled = not revision_activa
-        for nombre, field in self.fields.items():
-            if nombre != "requiere_revision":
-                field.widget.attrs["class"] = "form-control"
 
     def clean_placa(self):
         """Normaliza la placa (sin espacios, mayúsculas) y verifica que sea única."""
@@ -1340,7 +1349,7 @@ class EquipoForm(forms.ModelForm):
             or propiedad != self.propiedad_original
         ):
             cleaned["proveedor_arrendamiento"] = ""
-        if self._responsable_manual:
+        if "responsable_nombre" in self.fields and self._responsable_manual:
             nombre, cedula = getattr(self, "_responsable_elegido", ("", ""))
             cleaned["responsable_nombre"] = nombre
             cleaned["responsable_cedula"] = cedula
@@ -1801,7 +1810,7 @@ class AsignacionEquipoForm(forms.ModelForm):
             "observaciones_entrega": forms.Textarea(attrs={"rows": 2}),
         }
 
-    def __init__(self, *args, primera_entrega=False, **kwargs):
+    def __init__(self, *args, primera_entrega=False, observaciones_registro=None, **kwargs):
         """Lista solo funcionarios activos (nombre · cédula) y hace obligatoria la cláusula.
 
         Args:
@@ -1809,6 +1818,10 @@ class AsignacionEquipoForm(forms.ModelForm):
                 sugerido es «Nuevo» (el caso de un equipo recién comprado).
         """
         super().__init__(*args, **kwargs)
+        self.usa_observaciones_registro = observaciones_registro is not None
+        if self.usa_observaciones_registro:
+            self.initial["observaciones_entrega"] = observaciones_registro
+            self.fields["observaciones_entrega"].disabled = True
         self.fields["area"].widget = forms.TextInput(attrs={
             "class": "form-control",
             "list": "lista-sedes-puestos-entrega",
@@ -1891,7 +1904,11 @@ class AsignacionEquipoForm(forms.ModelForm):
         ):
             self.add_error(
                 "observaciones_entrega",
-                "Describe los detalles con que se entrega el equipo.",
+                (
+                    "Agrega los detalles en las observaciones de la ficha del equipo."
+                    if self.usa_observaciones_registro else
+                    "Describe los detalles con que se entrega el equipo."
+                ),
             )
         return datos
 

@@ -2001,8 +2001,7 @@ def equipo_entregar_firma(request, placa):
 
     El funcionario que recibe elige su nombre, se indica el estado del
     equipo (por defecto «Nuevo» si nunca se ha entregado), acepta la
-    cláusula y firma con el dedo o el mouse. Al guardar se abre el acta
-    para imprimirla o guardarla en PDF.
+    cláusula y firma con el dedo o el mouse. Al guardar se abre el acta.
     """
     equipo = get_object_or_404(Equipo, placa=placa)
     if equipo.tipo == Equipo.Tipo.RADIO:
@@ -2020,14 +2019,16 @@ def equipo_entregar_firma(request, placa):
     # así que no se sugiere «Nuevo» y se proponen su responsable y su área.
     regularizar = request.GET.get("regularizar") == "1"
     primera_entrega = not regularizar and not equipo.asignaciones.exists()
+    observaciones_registro = equipo.observaciones if primera_entrega else None
     if request.method == "POST":
-        formulario = AsignacionEquipoForm(request.POST, request.FILES)
+        formulario = AsignacionEquipoForm(
+            request.POST, request.FILES, observaciones_registro=observaciones_registro,
+        )
         asignacion = _registrar_entrega(request, equipo, formulario)
         if asignacion is not None:
             messages.success(
                 request,
-                f"La entrega de {equipo.placa} quedó firmada. "
-                "Imprime o guarda el acta.",
+                f"La entrega de {equipo.placa} quedó firmada.",
             )
             return redirect("inventario:equipo_acta", asignacion.pk)
     else:
@@ -2037,7 +2038,8 @@ def equipo_entregar_firma(request, placa):
 
             inicial = {"funcionario": funcionario_de(equipo), "area": equipo.ubicacion}
         formulario = AsignacionEquipoForm(
-            initial=inicial, primera_entrega=primera_entrega
+            initial=inicial, primera_entrega=primera_entrega,
+            observaciones_registro=observaciones_registro,
         )
 
     return render(request, "inventario/equipo_entrega_firma.html", {

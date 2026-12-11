@@ -3302,10 +3302,18 @@ class EntregasEquiposTests(TestCase):
         """«Guardar y entregar con firma» lleva a la firma y luego al acta."""
         from inventario.models import AsignacionEquipo
 
+        registro = reverse("inventario:equipo_crear") + "?tipo=IMPRESORA"
+        pagina = self.client.get(registro)
+        for campo in ("responsable_nombre", "responsable_cedula", "ubicacion"):
+            self.assertNotContains(pagina, f'name="{campo}"')
+        self.assertContains(pagina, 'name="observaciones"', count=1)
+
+        observaciones = "Gabinete norte; rayón en la tapa"
         respuesta = self.client.post(
-            reverse("inventario:equipo_crear") + "?tipo=IMPRESORA",
+            registro,
             {"placa": "IMP--99", "serial": "SN99", "marca": "Epson",
-             "propiedad": "SEGURIDAD JANO", "siguiente": "entregar"},
+             "propiedad": "SEGURIDAD JANO", "siguiente": "entregar",
+             "observaciones": observaciones, "ubicacion": "Valor antiguo"},
         )
         firma_url = reverse("inventario:equipo_entregar_firma", args=["IMP--99"])
         if respuesta.status_code != 302:
@@ -3314,23 +3322,31 @@ class EntregasEquiposTests(TestCase):
 
         pagina = self.client.get(firma_url)
         self.assertContains(pagina, 'id="firma-lienzo"')
+        self.assertContains(pagina, observaciones)
+        self.assertNotContains(pagina, 'name="observaciones_entrega"')
         # Equipo que nunca se ha entregado: se sugiere «Nuevo».
         self.assertContains(pagina, '<option value="NUEVO" selected>')
 
         respuesta = self.client.post(firma_url, {
             "funcionario": self.funcionario.pk, "area": "Contabilidad",
-            "estado_entrega": "NUEVO", "clausula_aceptada": "on",
-            "firma": FIRMA_PRUEBA,
+            "estado_entrega": "DETALLES", "clausula_aceptada": "on",
+            "firma": FIRMA_PRUEBA, "observaciones_entrega": "Texto enviado aparte",
         })
         asignacion = AsignacionEquipo.objects.get(equipo__placa="IMP--99")
         self.assertRedirects(
             respuesta, reverse("inventario:equipo_acta", args=[asignacion.pk]),
             fetch_redirect_response=False,
         )
-        self.assertEqual(asignacion.estado_entrega, "NUEVO")
+        self.assertEqual(asignacion.estado_entrega, "DETALLES")
+        self.assertEqual(asignacion.equipo.observaciones, observaciones)
+        self.assertEqual(asignacion.observaciones_entrega, observaciones)
+        lista = self.client.get(reverse("inventario:equipos_lista"), {"q": "gabinete norte"})
+        self.assertEqual([e.placa for e in lista.context["equipos"]], ["IMP--99"])
         self.assertEqual(asignacion.entregado_por, self.encargado)
         acta = self.client.get(reverse("inventario:equipo_acta", args=[asignacion.pk]))
         self.assertContains(acta, "Estado en que se entrega")
+        self.assertContains(acta, observaciones)
+        self.assertNotContains(acta, "Imprimir o guardar PDF")
         self.assertContains(acta, f'src="{FIRMA_PRUEBA}"')
         # Ya entregado: la página de firma no permite una segunda entrega.
         self.assertRedirects(

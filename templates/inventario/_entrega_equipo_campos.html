@@ -23,7 +23,22 @@
                 </datalist>
                 {% include "inventario/_campo.html" with field=formulario_entrega.estado_entrega %}
                 {% include "inventario/_campo.html" with field=formulario_entrega.accesorios ancho_completo=True %}
-                {% include "inventario/_campo.html" with field=formulario_entrega.observaciones_entrega ancho_completo=True %}
+                {% if formulario_entrega.usa_observaciones_registro %}
+                    {% with notas=formulario_entrega.observaciones_entrega %}
+                        {% if notas.value or notas.errors %}
+                        <div class="ficha-field full-width">
+                            <strong>Observaciones del equipo</strong>
+                            {% if notas.value %}<p>{{ notas.value|linebreaksbr }}</p>{% endif %}
+                            {% for error in notas.errors %}<p class="ficha-field-error" role="alert">{{ error }}</p>{% endfor %}
+                            {% if notas.errors %}
+                            <a href="{% url 'inventario:equipo_editar' equipo.placa %}">Editar observaciones</a>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    {% endwith %}
+                {% else %}
+                    {% include "inventario/_campo.html" with field=formulario_entrega.observaciones_entrega ancho_completo=True %}
+                {% endif %}
             </div>
             </fieldset>
 

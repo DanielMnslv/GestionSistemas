@@ -16,7 +16,6 @@ Vista equipo_acta (views_equipos.py). Nunca muestra claves de licencia. Con ?emb
 {% block content %}
 <div class="acta-acciones">
     <a class="ficha-form-button ficha-form-button-secondary acta-ver" href="{% url 'inventario:equipo_detalle' equipo.placa %}">Ver equipo</a>
-    <button class="ficha-form-button" type="button" onclick="window.print()">Imprimir o guardar PDF</button>
 </div>
 
 <article class="acta{% if request.GET.embed %} acta-compacta{% endif %}">
