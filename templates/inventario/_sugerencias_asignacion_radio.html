@@ -1,0 +1,31 @@
+<datalist id="{{ formulario.coordinador_zona.auto_id }}_opciones">
+    {% for nombre in formulario.supervisores %}<option value="{{ nombre }}"></option>{% endfor %}
+</datalist>
+<datalist id="{{ formulario.cliente_asignado.auto_id }}_opciones">
+    {% for nombre in formulario.clientes %}<option value="{{ nombre }}"></option>{% endfor %}
+</datalist>
+<datalist id="{{ formulario.puesto_asignado.auto_id }}_opciones"></datalist>
+<template id="{{ formulario.puesto_asignado.auto_id }}_catalogo">
+    {% for puesto in formulario.puestos %}
+    <option value="{{ puesto|stringformat:'s'|slice:':200' }}" data-cliente="{{ puesto.cliente.nombre }}"></option>
+    {% endfor %}
+</template>
+<script>
+(function () {
+    var formulario = document.currentScript.closest("form");
+    var cliente = formulario.elements.namedItem("{{ formulario.cliente_asignado.html_name|escapejs }}");
+    var puesto = formulario.elements.namedItem("{{ formulario.puesto_asignado.html_name|escapejs }}");
+    var catalogo = document.getElementById(puesto.id + "_catalogo");
+    var opciones = Array.from(catalogo.content.querySelectorAll("option"));
+    var normalizar = function (texto) { return texto.trim().toLocaleLowerCase("es"); };
+    function actualizar() {
+        var nombre = normalizar(cliente.value);
+        var sugerencias = opciones
+            .filter(function (opcion) { return nombre && normalizar(opcion.dataset.cliente) === nombre; });
+        puesto.list.replaceChildren(...sugerencias.map(function (opcion) { return opcion.cloneNode(); }));
+    }
+    cliente.addEventListener("input", actualizar);
+    cliente.addEventListener("change", actualizar);
+    actualizar();
+})();
+</script>

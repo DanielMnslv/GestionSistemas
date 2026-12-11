@@ -565,10 +565,8 @@ class AsignacionRadioForm(forms.ModelForm):
     Recibe el supervisor del puesto (cédula opcional). Se registra el estado de
     cada pieza, la aceptación de la cláusula y la firma dibujada.
 
-    Reglas:
-        - El radio no puede tener otra entrega vigente.
-        - Si se elige un puesto del catálogo, el cliente y el puesto se copian
-          de él; si no, hay que escribirlos.
+    El radio debe estar disponible. Los datos del servicio admiten valores
+    del catálogo y nombres escritos por quien registra la entrega.
     """
 
     ESTADOS = [
@@ -600,7 +598,7 @@ class AsignacionRadioForm(forms.ModelForm):
             "coordinador_zona": "Supervisor que recibe",
             "cedula_funcionario": "Cédula del supervisor",
             "cliente_asignado": "Cliente",
-            "puesto_asignado": "Puesto asignado",
+            "puesto_asignado": "Puesto",
             "observaciones_entrega": "Observaciones de entrega",
             "puesto": "Puesto",
             "estado_radio_entrega": "Radio",
@@ -655,39 +653,57 @@ class AsignacionRadioForm(forms.ModelForm):
 
         self.fields["cedula_funcionario"].required = False
 
-        # Cliente y puesto se eligen del catálogo; los textos solo se
-        # escriben a mano si el puesto no está en el catálogo.
-        self.fields["cliente"] = forms.ModelChoiceField(
-            queryset=Cliente.objects.filter(activo=True), required=False,
-            label="Cliente", empty_label="Seleccione un cliente",
+        self.supervisores = (
+            Funcionario.objects.filter(activo=True)
+            .exclude(estado_persona=Funcionario.EstadoPersona.INACTIVA)
+            .exclude(nombre_completo="")
+            .order_by("nombre_completo").values_list("nombre_completo", flat=True).distinct()
         )
-        self.fields["puesto"].queryset = Puesto.objects.filter(
-            activo=True
-        ).select_related("cliente")
+        self.clientes = (
+            Cliente.objects.filter(activo=True).exclude(nombre="")
+            .order_by("nombre").values_list("nombre", flat=True).distinct()
+        )
+        self.puestos = Puesto.objects.filter(activo=True, cliente__activo=True).select_related("cliente")
+        # Los formularios que ya estaban abiertos pueden enviar el ID del puesto.
+        self.fields["puesto"].queryset = self.puestos
         self.fields["puesto"].required = False
-        self.fields["puesto"].empty_label = "Seleccione primero el cliente"
         self.fields["cliente_asignado"].required = False
         self.fields["puesto_asignado"].required = False
-        self.fields["cliente_asignado"].label = "Cliente (si no está en la lista)"
-        self.fields["puesto_asignado"].label = "Puesto (si no está en la lista)"
+        for nombre in ("coordinador_zona", "cliente_asignado", "puesto_asignado"):
+            self.fields[nombre].widget.attrs.update({
+                "list": f"{self[nombre].auto_id}_opciones",
+                "autocomplete": "off",
+                "placeholder": "Escribe o elige una opción",
+            })
 
         for nombre, field in self.fields.items():
             if nombre not in ("clausula_aceptada", "firma"):
                 field.widget.attrs["class"] = "form-control"
 
     def clean(self):
-        """Completa cliente y puesto desde el catálogo o exige escribirlos."""
+        """Vincula coincidencias inequívocas y acepta nombres fuera del catálogo."""
         datos = super().clean()
-        puesto = datos.get("puesto")
+        cliente = datos.get("cliente_asignado", "")
+        nombre_puesto = datos.get("puesto_asignado", "")
+        puesto = datos.get("puesto") if not cliente and not nombre_puesto else None
+        if cliente and nombre_puesto:
+            candidatos = self.puestos.filter(cliente__nombre__iexact=cliente)
+            coincidencias = [
+                opcion for opcion in candidatos
+                if str(opcion)[:200].casefold() == nombre_puesto.casefold()
+            ]
+            if len(coincidencias) == 1:
+                puesto = coincidencias[0]
+        datos["puesto"] = puesto
         if puesto:
             datos["cliente_asignado"] = puesto.cliente.nombre[:200]
             datos["puesto_asignado"] = str(puesto)[:200]
-        else:
-            for campo in ("cliente_asignado", "puesto_asignado"):
-                if not datos.get(campo):
-                    self.add_error(
-                        campo, "Elige el puesto de la lista o escríbelo."
-                    )
+        for campo, mensaje in (
+            ("cliente_asignado", "Elige un cliente o escríbelo."),
+            ("puesto_asignado", "Elige un puesto o escríbelo."),
+        ):
+            if campo not in self.errors and not datos.get(campo):
+                self.add_error(campo, mensaje)
         return datos
 
     def _post_clean(self):

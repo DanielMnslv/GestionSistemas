@@ -102,10 +102,9 @@ Vista asignacion_crear (views.py); con embed=1 se pinta dentro de la ficha.
             <div class="ficha-form-grid">
                 {% include "inventario/_campo.html" with field=formulario.coordinador_zona %}
                 {% include "inventario/_campo.html" with field=formulario.cedula_funcionario %}
-                {% include "inventario/_campo.html" with field=formulario.cliente %}
-                {% include "inventario/_campo.html" with field=formulario.puesto %}
                 {% include "inventario/_campo.html" with field=formulario.cliente_asignado %}
                 {% include "inventario/_campo.html" with field=formulario.puesto_asignado %}
+                {% include "inventario/_sugerencias_asignacion_radio.html" %}
                 {% include "inventario/_campo.html" with field=formulario.observaciones_entrega ancho_completo=True %}
             </div>
 
@@ -171,35 +170,4 @@ Vista asignacion_crear (views.py); con embed=1 se pinta dentro de la ficha.
     </section>
 </section>
 
-<script>
-(function () {
-    // Filtra los puestos por el cliente elegido.
-    var cliente = document.getElementById("{{ formulario.cliente.auto_id }}");
-    var puesto = document.getElementById("{{ formulario.puesto.auto_id }}");
-    var url = "{% url 'inventario:puestos_json' %}";
-    var elegido = puesto.value;
-
-    function cargar() {
-        puesto.innerHTML = "";
-        var vacio = document.createElement("option");
-        vacio.value = "";
-        vacio.textContent = cliente.value ? "Seleccione el puesto" : "Seleccione primero el cliente";
-        puesto.appendChild(vacio);
-        if (!cliente.value) return;
-        fetch(url + "?cliente=" + encodeURIComponent(cliente.value), {credentials: "same-origin"})
-            .then(function (r) { return r.json(); })
-            .then(function (datos) {
-                datos.puestos.forEach(function (p) {
-                    var op = document.createElement("option");
-                    op.value = p.id;
-                    op.textContent = p.texto;
-                    if (String(p.id) === elegido) op.selected = true;
-                    puesto.appendChild(op);
-                });
-            });
-    }
-    cliente.addEventListener("change", function () { elegido = ""; cargar(); });
-    cargar();
-})();
-</script>
 {% endblock %}

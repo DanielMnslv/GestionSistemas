@@ -3730,6 +3730,35 @@ class ClientesPuestosYAntivirusTests(TestCase):
         self.radio.refresh_from_db()
         self.assertEqual(self.radio.cliente_asignado, "Gases del Llano")
 
+    def test_asignacion_sugiere_personas_clientes_y_puestos_y_vincula_el_puesto(self):
+        from inventario.models import Funcionario
+
+        persona = Funcionario.objects.create(nombre_completo="Supervisora de turno", cedula="456789")
+        Funcionario.objects.create(nombre_completo="Supervisor inactivo", cedula="456790", activo=False)
+        self.client.force_login(self.encargado)
+        pagina = self.client.get(
+            reverse("inventario:asignacion_crear"), {"embed": "1", "radio": self.radio.pk},
+        )
+        for campo in ("coordinador_zona", "cliente_asignado", "puesto_asignado"):
+            self.assertContains(pagina, f'name="{campo}"', count=1)
+            self.assertContains(pagina, f'list="id_{campo}_opciones"')
+        self.assertNotContains(pagina, 'name="cliente"')
+        self.assertNotContains(pagina, 'name="puesto"')
+        self.assertContains(pagina, f'<option value="{persona.nombre_completo}"></option>', html=True)
+        self.assertNotContains(pagina, "Supervisor inactivo")
+        self.assertContains(pagina, f'<option value="{self.cliente.nombre}"></option>', html=True)
+        self.assertContains(pagina, f'value="{self.puesto}" data-cliente="{self.cliente.nombre}"')
+        self.assertNotContains(pagina, "Puesto inactivo")
+
+        self.entregar(
+            coordinador_zona=persona.nombre_completo,
+            cliente_asignado=self.cliente.nombre.lower(), puesto_asignado=str(self.puesto),
+        )
+        asignacion = AsignacionRadio.objects.get()
+        self.assertEqual(asignacion.coordinador_zona, persona.nombre_completo)
+        self.assertEqual(asignacion.cliente_asignado, self.cliente.nombre)
+        self.assertEqual(asignacion.puesto, self.puesto)
+
     def test_sin_puesto_exige_los_textos(self):
         respuesta = self.entregar(pestanas_radio="1")
         self.assertIn("puesto_asignado", respuesta.context["formulario"].errors)
@@ -3745,7 +3774,9 @@ class ClientesPuestosYAntivirusTests(TestCase):
             reverse("inventario:equipo_pestanas", args=[self.radio.equipo.placa])
             + "?embed=1&pestanas_radio=1#entregas",
         )
-        self.assertEqual(AsignacionRadio.objects.get().puesto_asignado, "Sistemas")
+        asignacion = AsignacionRadio.objects.get()
+        self.assertEqual(asignacion.puesto_asignado, "Sistemas")
+        self.assertIsNone(asignacion.puesto)
 
     def test_puestos_json_solo_devuelve_activos_del_cliente(self):
         self.client.force_login(self.encargado)

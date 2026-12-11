@@ -5,8 +5,6 @@
                 Cliente y puesto
             </legend>
             <div class="ficha-form-grid">
-                {% include "inventario/_campo.html" with field=formulario_entrega.cliente %}
-                {% include "inventario/_campo.html" with field=formulario_entrega.puesto %}
                 {% include "inventario/_campo.html" with field=formulario_entrega.cliente_asignado %}
                 {% include "inventario/_campo.html" with field=formulario_entrega.puesto_asignado %}
             </div>
@@ -20,6 +18,7 @@
             <div class="ficha-form-grid">
                 {% include "inventario/_campo.html" with field=formulario_entrega.coordinador_zona %}
                 {% include "inventario/_campo.html" with field=formulario_entrega.cedula_funcionario %}
+                {% include "inventario/_sugerencias_asignacion_radio.html" with formulario=formulario_entrega %}
                 {% include "inventario/_campo.html" with field=formulario_entrega.observaciones_entrega ancho_completo=True %}
             </div>
             </fieldset>
