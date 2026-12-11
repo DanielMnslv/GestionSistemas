@@ -326,6 +326,12 @@ def repartir_columnas(secciones):
 _tono_estado = tono_estado
 
 
+def _observaciones_equipo(equipo):
+    if equipo.observaciones or equipo.tipo != Equipo.Tipo.RADIO:
+        return equipo.observaciones
+    return getattr(getattr(equipo, "radio", None), "observaciones", "")
+
+
 def ficha_modal(equipo, usuario):
     """Datos de la ventana de ficha: lo más importante arriba (destacados),
     luego secciones agrupadas y, en los radios, el estado de cada componente."""
@@ -470,7 +476,7 @@ def ficha_modal(equipo, usuario):
         ])))
         secciones += agrupar_detalle(equipo, usuario)
 
-    observaciones = equipo.observaciones or (radio.observaciones if radio else "")
+    observaciones = _observaciones_equipo(equipo)
     avisos = []
     if equipo.requiere_revision:
         avisos.append(("amber", "Requiere revisión", equipo.motivo_revision))
@@ -561,7 +567,7 @@ def entregas_ficha(equipo, limite=30):
 
 
 def q_busqueda_equipos(texto):
-    """Placa, serial, marca, modelo, responsable, ubicación o placa del vehículo."""
+    """Busca por identificación, responsable, ubicación y observaciones del equipo."""
     return (
         Q(placa__icontains=texto)
         | Q(serial__icontains=texto)
@@ -571,6 +577,8 @@ def q_busqueda_equipos(texto):
         | Q(responsable_cedula__icontains=texto)
         | Q(ubicacion__icontains=texto)
         | Q(gps__placa_vehiculo__icontains=texto)
+        | Q(observaciones__icontains=texto)
+        | Q(tipo=Equipo.Tipo.RADIO, observaciones="", radio__observaciones__icontains=texto)
     )
 
 
@@ -687,6 +695,7 @@ def _exportar_equipos(equipos, seleccion, ordenados=None):
         "Placa", "Tipo", "Marca", "Modelo", "Serial", "Responsable", "Cédula",
         "Ubicación", "Propiedad", "Estado", "Inventario", "Requiere revisión",
         "Mantenimiento", "Último mantenimiento", "Próximo vencimiento",
+        "Observaciones",
     ])
     for celda in hoja[1]:
         celda.font = Font(bold=True, color="FFFFFF")
@@ -712,6 +721,7 @@ def _exportar_equipos(equipos, seleccion, ordenados=None):
             "Sí" if e.requiere_revision else "No",
             etiquetas_mant.get(e.estado_mantenimiento, ""),
             e.ultimo_fecha, e.proximo_mantenimiento,
+            _observaciones_equipo(e),
         ])
         fila = hoja[hoja.max_row]
         for celda in fila:
@@ -719,7 +729,7 @@ def _exportar_equipos(equipos, seleccion, ordenados=None):
                 celda.data_type = "s"
         fila[13].number_format = "DD/MM/YYYY"
         fila[14].number_format = "DD/MM/YYYY"
-    anchos = [14, 13, 16, 22, 20, 30, 14, 28, 14, 16, 11, 12, 20, 14, 14]
+    anchos = [14, 13, 16, 22, 20, 30, 14, 28, 14, 16, 11, 12, 20, 14, 14, 44]
     for indice, ancho in enumerate(anchos, start=1):
         hoja.column_dimensions[get_column_letter(indice)].width = ancho
     hoja.freeze_panes = "A2"
@@ -816,8 +826,6 @@ def _texto_columna(valor):
 
 
 def _orden_columna(valor):
-    if isinstance(valor, int):
-        return valor
     return tuple(
         int(parte) if indice % 2 else parte
         for indice, parte in enumerate(re.split(r"(\d+)", _texto_columna(valor)))
@@ -829,7 +837,7 @@ def _estado_columna(equipo):
     return f"{estado} Revisar" if equipo.requiere_revision else estado
 
 
-def _columnas_equipos(tipo, usuario):
+def _columnas_equipos(tipo):
     columnas = {
         "placa": ("Placa", False, lambda e: e.placa),
         "equipo": ("Equipo", False, lambda e: f"{e.marca} {e.modelo}".strip() or "-"),
@@ -848,19 +856,13 @@ def _columnas_equipos(tipo, usuario):
     for titulo, valor in COLUMNAS_POR_TIPO.get(tipo, []):
         columnas[_clave_columna(titulo)] = (titulo, True, valor)
     columnas["estado"] = ("Estado", False, _estado_columna)
-    columnas["datos"] = ("Datos", True, lambda e: (
-        ficha_modal(e, usuario)["faltantes"] if e.tipo == Equipo.Tipo.RADIO else 0
-    ))
+    columnas["observaciones"] = ("Observaciones", True, _observaciones_equipo)
     return columnas
 
 
 def _aplicar_columnas(equipos, columnas, filtros, orden, direccion):
     def coincide(equipo, clave, texto):
         valor = columnas[clave][2](equipo)
-        if clave == "datos":
-            valor = (
-                f"{valor} falta{'n' if valor != 1 else ''}" if valor else "Completo"
-            )
         return texto in _texto_columna(valor or "-")
 
     filtrados = list(equipos)
@@ -870,7 +872,7 @@ def _aplicar_columnas(equipos, columnas, filtros, orden, direccion):
     if orden:
         valor = columnas[orden][2]
         filtrados.sort(
-            key=lambda e: _orden_columna(valor(e) or (0 if orden == "datos" else "-")),
+            key=lambda e: _orden_columna(valor(e) or "-"),
             reverse=direccion == "desc",
         )
     return filtrados
@@ -881,7 +883,7 @@ def equipos_lista(request):
     """Lista de equipos con búsqueda, filtros, pestañas por tipo y paginación.
 
     Parámetros GET principales:
-        q: busca por placa, serial, marca, modelo, responsable, cliente o puesto.
+        q: busca por identificación, responsable, ubicación y observaciones.
         tipo: tipo de equipo (pestañas); cambia las columnas de la tabla.
         estado: "activos" (por defecto), "baja" o vacío para todos.
         Además: estado operativo, asignación, disponibilidad, revisión,
@@ -983,7 +985,7 @@ def equipos_lista(request):
     else:
         accesorios = ""
 
-    # Datos completos: se calcula con la misma cuenta de la ficha (columna "Datos").
+    # Datos completos: se calcula con la misma cuenta de la ficha.
     if datos in ("completos", "pendientes"):
         quiere_completos = datos == "completos"
         ids = [
@@ -1025,7 +1027,7 @@ def equipos_lista(request):
         "revision": revision, "accesorios": accesorios, "datos": datos,
     }
 
-    columnas = _columnas_equipos(tipo, request.user)
+    columnas = _columnas_equipos(tipo)
     filtros_columnas = {
         clave: texto for clave in columnas
         if (texto := request.GET.get(f"col_{clave}", "").strip()[:120])

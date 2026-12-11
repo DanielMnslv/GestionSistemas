@@ -48,8 +48,8 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
     <div class="jx-filterbar">
         <label class="jx-filter-search">
             <svg class="jx-i"><use href="#i-search"/></svg>
-            <span class="sr-only">Buscar por placa, serial, marca, responsable o vehículo</span>
-            <input id="q" form="eq-form" type="search" name="q" value="{{ busqueda }}" placeholder="Placa, serial, marca, responsable, vehículo…">
+            <span class="sr-only">Buscar por placa, serial, marca, responsable, ubicación, vehículo u observaciones</span>
+            <input id="q" form="eq-form" type="search" name="q" value="{{ busqueda }}" placeholder="Placa, serial, responsable, ubicación, observaciones…">
         </label>
         <label class="jx-select"><span>Estado</span>
             <select form="eq-form" name="estado_operativo">
@@ -150,7 +150,7 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                                 {% else %}<span class="badge badge-gray">-</span>{% endif %}
                                 {% if equipo.requiere_revision %}<span class="badge badge-amber">Revisar</span>{% endif %}
                             </td>
-                            <td class="col-extra">{% if equipo.ficha.faltantes %}<span class="eq-datos eq-datos-falta">{{ equipo.ficha.faltantes }} falta{{ equipo.ficha.faltantes|pluralize:"n" }}</span>{% else %}<span class="eq-datos eq-datos-ok">Completo</span>{% endif %}</td>
+                            <td class="col-extra eq-c-observaciones" title="{{ equipo.ficha.observaciones }}">{{ equipo.ficha.observaciones|default:"—" }}</td>
                         </tr>
                         {% empty %}
                         <tr><td colspan="20" class="empty">No hay equipos que coincidan con la búsqueda.</td></tr>

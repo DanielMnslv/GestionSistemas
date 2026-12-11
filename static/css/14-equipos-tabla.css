@@ -152,17 +152,7 @@
 
 .eq-tabla tr.sel .eq-estado { color: #fff; }
 
-/* Columna "Datos" */
-.eq-datos { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
-
-.eq-datos::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-
-.eq-datos-falta { color: #8A5A00; }
-.eq-datos-falta::before { background: #F0A500; }
-.eq-datos-ok { color: #0B6B3A; }
-
-.eq-tabla tr.sel .eq-datos { color: #FFD27A; }
-.eq-tabla tr.sel .eq-datos-ok { color: #9BE3B5; }
+.eq-tabla .eq-c-observaciones { width: 18%; }
 
 /* ---------- Ficha: botón de cerrar (vuelve al estado 1) ---------- */
 .eq-panel .pf-cab { position: relative; padding-right: 48px; }

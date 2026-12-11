@@ -2476,6 +2476,38 @@ class InventarioEquiposVistasTests(TestCase):
         hoja = load_workbook(BytesIO(exportacion.content)).active
         self.assertEqual([fila[0] for fila in hoja.iter_rows(min_row=2, values_only=True)], placas)
 
+    def test_observaciones_se_muestran_y_se_pueden_buscar(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+
+        observacion = "Gabinete norte, detrás del rack"
+        Equipo.objects.filter(pk=self.pc.pk).update(observaciones=observacion)
+        radio = Radio.objects.create(placa="RJ-10", observaciones="Gabinete sur")
+        # Un registro antiguo puede tener las observaciones únicamente en Radio.
+        Equipo.objects.filter(pk=radio.equipo_id).update(observaciones="")
+        self.client.force_login(self.consulta)
+        url = reverse("inventario:equipos_lista")
+
+        respuesta = self.client.get(url, {"q": "gabinete"})
+        self.assertEqual(
+            {e.placa for e in respuesta.context["equipos"]}, {"PC--02", "RJ-10"}
+        )
+        self.assertContains(respuesta, 'data-eq-columna="observaciones"')
+        self.assertNotContains(respuesta, 'data-eq-columna="datos"')
+        self.assertContains(respuesta, f'title="{observacion}"')
+        self.assertContains(respuesta, 'title="Gabinete sur"')
+
+        filtrados = self.client.get(url, {"col_observaciones": "detras del rack"})
+        self.assertEqual([e.placa for e in filtrados.context["equipos"]], ["PC--02"])
+        buscador = self.client.get(reverse("inventario:buscar"), {"q": "GABINETE SUR"})
+        self.assertEqual(
+            [item["titulo"] for item in buscador.json()["grupos"][0]["items"]], ["RJ-10"]
+        )
+        excel = self.client.get(url, {"q": "gabinete norte", "exportar": "xlsx"})
+        hoja = load_workbook(BytesIO(excel.content)).active
+        self.assertEqual(hoja["P1"].value, "Observaciones")
+        self.assertEqual(hoja["P2"].value, observacion)
+
     def test_licencia_oculta_para_consulta_y_visible_para_tecnico(self):
         url = reverse("inventario:equipo_pestanas", args=["PC--02"])
 
