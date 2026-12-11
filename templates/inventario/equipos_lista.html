@@ -123,13 +123,13 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                     <thead>
                         <tr>
                             {% for columna in cabeceras %}
-                            <th scope="col"{% if columna.extra %} class="col-extra"{% endif %}{% if columna.orden %} aria-sort="{% if columna.orden == 'asc' %}ascending{% else %}descending{% endif %}"{% endif %}>
+                            <th scope="col"{% if columna.extra %} class="col-extra"{% endif %}{% if columna.orden_visible %} aria-sort="{% if columna.orden_visible == 'asc' %}ascending{% else %}descending{% endif %}"{% endif %}>
                                 <button type="button" class="eq-columna{% if columna.filtro %} eq-columna-filtrada{% endif %}"
                                         data-eq-columna="{{ columna.clave }}" data-titulo="{{ columna.titulo }}"
                                         data-filtro="{{ columna.filtro }}" data-orden="{{ columna.orden }}"
                                         aria-haspopup="dialog" aria-controls="eq-columna-dialogo">
                                     {{ columna.titulo }}
-                                    <span aria-hidden="true">{% if columna.orden == 'asc' %}↑{% elif columna.orden == 'desc' %}↓{% else %}▾{% endif %}</span>
+                                    <span aria-hidden="true">{% if columna.orden_visible == 'asc' %}↑{% elif columna.orden_visible == 'desc' %}↓{% else %}▾{% endif %}</span>
                                     <span class="sr-only">, ordenar y filtrar{% if columna.filtro %}, filtro activo{% endif %}</span>
                                 </button>
                             </th>

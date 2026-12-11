@@ -2487,6 +2487,31 @@ class InventarioEquiposVistasTests(TestCase):
         hoja = load_workbook(BytesIO(exportacion.content)).active
         self.assertEqual([fila[0] for fila in hoja.iter_rows(min_row=2, values_only=True)], placas)
 
+    def test_placas_se_ordenan_por_numero_con_distintos_separadores(self):
+        self.client.force_login(self.consulta)
+        Equipo.objects.bulk_create([
+            Equipo(placa=placa, tipo=Equipo.Tipo.COMPUTADOR)
+            for placa in ("PC 03", "PC-10", "PC--01", "PC100", "PC--11")
+        ])
+        Equipo.objects.create(placa="PC--00", tipo=Equipo.Tipo.COMPUTADOR, activo=False)
+        url = reverse("inventario:equipos_lista")
+        ascendente = ["PC--01", "PC--02", "PC 03", "PC-10", "PC--11", "PC100"]
+
+        for orden, esperado, indicador in (
+            ({}, ascendente, "ascending"),
+            ({"orden": "placa", "direccion": "asc"}, ascendente, "ascending"),
+            ({"orden": "placa", "direccion": "desc"}, ascendente[::-1], "descending"),
+        ):
+            with self.subTest(orden=orden):
+                respuesta = self.client.get(url, {"tipo": Equipo.Tipo.COMPUTADOR, **orden})
+                self.assertEqual([e.placa for e in respuesta.context["equipos"]], esperado)
+                self.assertContains(respuesta, f'aria-sort="{indicador}"')
+
+        respuesta = self.client.get(
+            url, {"tipo": Equipo.Tipo.COMPUTADOR, "estado": "todos", "orden": "placa"}
+        )
+        self.assertEqual(respuesta.context["equipos"][0].placa, "PC--00")
+
     def test_categoria_pequena_muestra_todos_los_equipos_en_el_primer_bloque(self):
         self.client.force_login(self.consulta)
         Equipo.objects.bulk_create([

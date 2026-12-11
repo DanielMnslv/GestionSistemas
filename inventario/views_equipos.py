@@ -50,7 +50,7 @@ from .models import (
     VerificacionPolitica,
 )
 from .permisos import puede, requiere_permiso
-from .orden import orden_placa
+from .google_sheet import clave_placa
 from .radio_componentes import destinos_radio_para_transferencia
 from .views import filas_por_pagina, paginar, pide_modal
 
@@ -679,7 +679,7 @@ def _chips_filtros(seleccion):
     return chips
 
 
-def _exportar_equipos(equipos, seleccion, ordenados=None):
+def _exportar_equipos(equipos, ordenados):
     """Excel con exactamente los equipos que muestra la lista filtrada."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
@@ -700,12 +700,8 @@ def _exportar_equipos(equipos, seleccion, ordenados=None):
     for celda in hoja[1]:
         celda.font = Font(bold=True, color="FFFFFF")
         celda.fill = PatternFill("solid", fgColor="2E3092")
-    filas = equipos_con_estado(equipos)
-    if ordenados is None:
-        filas = sorted(filas, key=lambda e: (e.tipo, e.placa))
-    else:
-        posiciones = {equipo.pk: indice for indice, equipo in enumerate(ordenados)}
-        filas = sorted((e for e in filas if e.pk in posiciones), key=lambda e: posiciones[e.pk])
+    por_id = {equipo.pk: equipo for equipo in equipos_con_estado(equipos)}
+    filas = (por_id[equipo.pk] for equipo in ordenados if equipo.pk in por_id)
     for e in filas:
         radio = getattr(e, "radio", None) if e.tipo == "RADIO" else None
         if radio is not None and radio.estado_radio:
@@ -832,6 +828,10 @@ def _orden_columna(valor):
     )
 
 
+def _orden_equipo_por_placa(equipo):
+    return _orden_columna(clave_placa(equipo.placa)), equipo.placa, equipo.pk
+
+
 def _estado_columna(equipo):
     estado = (equipo.estado_texto or "-") if equipo.activo else "De baja"
     return f"{estado} Revisar" if equipo.requiere_revision else estado
@@ -869,7 +869,11 @@ def _aplicar_columnas(equipos, columnas, filtros, orden, direccion):
     for clave, texto in filtros.items():
         texto = _texto_columna(texto)
         filtrados = [equipo for equipo in filtrados if coincide(equipo, clave, texto)]
-    if orden:
+    if orden == "placa":
+        filtrados.sort(key=_orden_equipo_por_placa, reverse=direccion == "desc")
+    else:
+        filtrados.sort(key=lambda e: (e.tipo, _orden_equipo_por_placa(e)))
+    if orden and orden != "placa":
         valor = columnas[orden][2]
         filtrados.sort(
             key=lambda e: _orden_columna(valor(e) or "-"),
@@ -1041,17 +1045,15 @@ def equipos_lista(request):
         seleccion.update(orden=orden, direccion=direccion)
     n_filtros += len(filtros_columnas)
 
-    consulta = orden_placa(equipos, "tipo")
-    ordenados = (
-        _aplicar_columnas(consulta, columnas, filtros_columnas, orden, direccion)
-        if filtros_columnas or orden else None
+    ordenados = _aplicar_columnas(
+        equipos, columnas, filtros_columnas, orden, direccion,
     )
     if filtros_columnas and not tipo:
         conteo_tipos = Counter(equipo.tipo for equipo in ordenados)
     if request.GET.get("exportar") == "xlsx":
         if filtros_columnas:
             equipos = equipos.filter(pk__in=[e.pk for e in ordenados])
-        return _exportar_equipos(equipos, seleccion, ordenados)
+        return _exportar_equipos(equipos, ordenados)
 
     filtros_activos = _chips_filtros(seleccion)
     filtros_activos.extend({
@@ -1067,9 +1069,7 @@ def equipos_lista(request):
         "url": _url_lista(seleccion, tipo=valor), "activo": tipo == valor,
     } for valor, etiqueta in Equipo.Tipo.choices if conteo_tipos.get(valor) or tipo == valor]
 
-    page_obj, _ = paginar(
-        request, consulta if ordenados is None else ordenados, 30
-    )
+    page_obj, _ = paginar(request, ordenados, 30)
     radios_equipo = {
         equipo.pk: getattr(equipo, "radio", None)
         for equipo in page_obj.object_list
@@ -1161,6 +1161,10 @@ def equipos_lista(request):
                 "clave": clave, "titulo": titulo, "extra": extra,
                 "filtro": filtros_columnas.get(clave, ""),
                 "orden": direccion if clave == orden else "",
+                "orden_visible": (
+                    direccion if clave == orden else
+                    "asc" if not orden and tipo and clave == "placa" else ""
+                ),
             }
             for clave, (titulo, extra, _) in columnas.items()
         ],
