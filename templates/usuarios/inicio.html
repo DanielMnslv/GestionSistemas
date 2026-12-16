@@ -65,7 +65,7 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
     <a class="jx-kpi" href="{{ u_mant }}?vista=equipos&amp;estado=VENCIDO">
         <div class="jx-kpi-top"><span class="jx-kpi-label">Mantenimientos vencidos</span><span class="jx-kpi-ico soft-bad"><svg class="jx-i"><use href="#i-alert"/></svg></span></div>
         <span class="jx-kpi-value">{{ mant_vencidos }}</span>
-        <span class="jx-kpi-foot">Más de seis meses sin preventivo</span>
+        <span class="jx-kpi-foot">Última intervención hace más de seis meses</span>
         <svg class="jx-i jx-kpi-arrow"><use href="#i-arrow"/></svg>
     </a>
     <a class="jx-kpi" href="{{ u_mant }}?vista=equipos&amp;estado=SIN_MANTENIMIENTO">
@@ -88,6 +88,63 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
     </a>
 </div>
 
+<section class="jx-card jx-card-flush jx-mant-desglose" aria-labelledby="t-mant-desglose">
+    <div class="jx-card-head">
+        <div>
+            <h2 id="t-mant-desglose">Mantenimiento por tipo de equipo</h2>
+            <p>Selecciona una cifra para ver las placas y el estado de esos equipos.</p>
+        </div>
+    </div>
+    {% if mant_por_tipo %}
+    <div class="jx-table-wrap" tabindex="0" role="region" aria-labelledby="t-mant-desglose">
+        <table class="jx-table">
+            <thead>
+                <tr>
+                    <th scope="col">Tipo de equipo</th>
+                    {% for columna in mant_estados %}<th scope="col" class="num">{{ columna.nombre }}</th>{% endfor %}
+                    <th scope="col" class="num">Activos</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for fila in mant_por_tipo %}
+                <tr>
+                    <th scope="row">{{ fila.nombre }}</th>
+                    {% for celda in fila.estados %}
+                    <td class="num">
+                        {% if celda.total %}
+                        <a class="jx-mant-cifra" data-estado="{{ celda.estado }}"
+                           href="{{ u_mant }}?vista=equipos&amp;tipo={{ fila.tipo|urlencode }}&amp;estado={{ celda.estado|urlencode }}"
+                           aria-label="{{ celda.total }} · {{ fila.nombre }} · {{ celda.nombre }}">{{ celda.total }}</a>
+                        {% else %}<span class="jx-mant-cero">0</span>{% endif %}
+                    </td>
+                    {% endfor %}
+                    <td class="num"><a class="jx-mant-cifra" href="{{ u_mant }}?vista=equipos&amp;tipo={{ fila.tipo|urlencode }}"
+                                       aria-label="{{ fila.total }} · {{ fila.nombre }} · activos">{{ fila.total }}</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th scope="row">Total</th>
+                    {% for columna in mant_estados %}
+                    <td class="num">
+                        {% if columna.total %}
+                        <a class="jx-mant-cifra" href="{{ u_mant }}?vista=equipos&amp;estado={{ columna.estado|urlencode }}"
+                           aria-label="{{ columna.total }} · {{ columna.nombre }} · todos los tipos">{{ columna.total }}</a>
+                        {% else %}<span class="jx-mant-cero">0</span>{% endif %}
+                    </td>
+                    {% endfor %}
+                    <td class="num"><a class="jx-mant-cifra" href="{{ u_mant }}?vista=equipos"
+                                       aria-label="{{ total }} equipos activos">{{ total }}</a></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    {% else %}
+    <div class="jx-empty"><p>No hay equipos activos.</p></div>
+    {% endif %}
+</section>
+
 <div class="jx-grid jx-grid-3-1">
     <section class="jx-card" aria-labelledby="t-tendencia">
         <div class="jx-card-head">
@@ -98,7 +155,7 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
     </section>
     <section class="jx-card" aria-labelledby="t-semaforo">
         <div class="jx-card-head">
-            <div><h2 id="t-semaforo">Estado de mantenimiento</h2><p>Preventivo cada seis meses</p></div>
+            <div><h2 id="t-semaforo">Estado de mantenimiento</h2><p>Según la última intervención registrada</p></div>
         </div>
         <div class="jx-card-body">
             <div class="jx-donut"><canvas id="g-semaforo" aria-label="Equipos por estado de mantenimiento" role="img"></canvas>

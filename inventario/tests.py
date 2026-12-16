@@ -4548,6 +4548,37 @@ class RedisenoListaYDashboardTests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, 'id="g-semaforo"')
 
+    def test_dashboard_desglosa_mantenimiento_y_enlaza_las_placas_del_tipo(self):
+        radio = Radio.objects.create(placa="RJ-01")
+        Equipo.objects.create(placa="PC-BAJA", tipo=Equipo.Tipo.COMPUTADOR, activo=False)
+        for equipo, dias in ((self.pc2, 240), (self.impresora, 10)):
+            MantenimientoEquipo.objects.create(
+                equipo=equipo, tipo=MantenimientoEquipo.Tipo.PREVENTIVO,
+                fecha_intervencion=timezone.now() - timedelta(days=dias),
+                registrado_por=self.usuario,
+            )
+        tablero = self.client.get(reverse("inicio"))
+        por_tipo = {
+            fila["tipo"]: {estado["estado"]: estado["total"] for estado in fila["estados"]}
+            for fila in tablero.context["mant_por_tipo"]
+        }
+        self.assertEqual(tablero.context["mant_sin"], 2)
+        self.assertEqual(por_tipo["COMPUTADOR"]["SIN_MANTENIMIENTO"], 1)
+        self.assertEqual(por_tipo["COMPUTADOR"]["VENCIDO"], 1)
+        self.assertEqual(por_tipo["RADIO"]["SIN_MANTENIMIENTO"], 1)
+        self.assertEqual(por_tipo["IMPRESORA"]["VIGENTE"], 1)
+        for estado in tablero.context["mant_estados"]:
+            self.assertEqual(
+                sum(conteos[estado["estado"]] for conteos in por_tipo.values()), estado["total"]
+            )
+
+        url = reverse("inventario:panel_mantenimientos")
+        for equipo in (self.pc, radio.equipo):
+            enlace = f"{url}?vista=equipos&tipo={equipo.tipo}&estado=SIN_MANTENIMIENTO"
+            self.assertContains(tablero, f'href="{enlace.replace("&", "&amp;")}"')
+            detalle = self.client.get(enlace)
+            self.assertEqual(list(detalle.context["equipos"]), [equipo])
+
     def test_buscador_global_agrupa_resultados(self):
         respuesta = self.client.get(reverse("inventario:buscar"), {"q": "ana ruiz"})
         datos = respuesta.json()

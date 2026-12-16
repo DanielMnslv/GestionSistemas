@@ -238,13 +238,15 @@ NOMBRES_MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "o
 
 
 def _mantenimiento_estados(activos):
-    """Cuántos equipos activos hay en cada estado del semáforo de mantenimiento."""
+    """Totales y desglose por tipo calculados con el mismo semáforo."""
     from .estado_mantenimiento import ESTADOS, equipos_con_estado
 
     conteo = {e: 0 for e, _ in ESTADOS}
+    por_tipo = defaultdict(lambda: dict.fromkeys(conteo, 0))
     for e in equipos_con_estado(activos):
         conteo[e.estado_mantenimiento] += 1
-    return conteo
+        por_tipo[e.tipo][e.estado_mantenimiento] += 1
+    return conteo, por_tipo
 
 
 def _tendencia(hoy):
@@ -382,7 +384,7 @@ def datos_inicio():
     """Todos los datos del tablero de inicio: indicadores, gráficos, mapa,
     equipos que requieren atención y actividad reciente.
     """
-    from .estado_mantenimiento import PROXIMO, SIN_MANTENIMIENTO, VENCIDO, VIGENTE
+    from .estado_mantenimiento import ESTADOS, PROXIMO, SIN_MANTENIMIENTO, VENCIDO, VIGENTE
 
     hoy = timezone.localdate()
     activos = Equipo.objects.filter(activo=True)
@@ -391,7 +393,7 @@ def datos_inicio():
     c = {k: sum(t[k] for t in tipos) for k in ("ok", "reg", "mal", "sin")}
     w = _pcts(c, total)
     mapa = _mapa()
-    mant = _mantenimiento_estados(activos)
+    mant, mant_por_tipo = _mantenimiento_estados(activos)
     entregados = _entregados()
     return {
         "hoy": hoy,
@@ -399,6 +401,20 @@ def datos_inicio():
         "mant_sin": mant[SIN_MANTENIMIENTO],
         "mant_proximos": mant[PROXIMO],
         "mant_vigentes": mant[VIGENTE],
+        "mant_estados": [
+            {"estado": estado, "nombre": nombre, "total": mant[estado]}
+            for estado, nombre in ESTADOS
+        ],
+        "mant_por_tipo": [
+            {
+                "tipo": tipo["tipo"], "nombre": tipo["nombre"], "total": tipo["total"],
+                "estados": [
+                    {"estado": estado, "nombre": nombre, "total": mant_por_tipo[tipo["tipo"]][estado]}
+                    for estado, nombre in ESTADOS
+                ],
+            }
+            for tipo in tipos
+        ],
         "pct_al_dia": _pct(mant[VIGENTE] + mant[PROXIMO], total),
         "entregados": entregados,
         "en_bodega": max(total - entregados, 0),
