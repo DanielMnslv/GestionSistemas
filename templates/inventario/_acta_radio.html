@@ -42,13 +42,9 @@ Se incluye en la pestaña «Entregas» de radio_pestanas.html. Espera "asignacio
 
     <h2>Cláusula de confidencialidad</h2>
     <p>{{ clausula }}</p>
-    <p>
-        {% if asignacion.clausula_aceptada %}
-        <span class="acta-ok">✓ Aceptada por quien recibe.</span>
-        {% else %}
-        <span class="acta-sin-firma">No consta la aceptación de la cláusula.</span>
-        {% endif %}
-    </p>
+    {% if asignacion.clausula_aceptada %}
+    <p><span class="acta-ok">✓ Aceptada por quien recibe.</span></p>
+    {% endif %}
 
     <h2>Firma de recibido conforme</h2>
     <div class="acta-firma">

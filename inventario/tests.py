@@ -2141,6 +2141,9 @@ class EntregaCompletaTests(TestCase):
 
         self.assertContains(respuesta, "Acta de asignación de radio")
         self.assertContains(respuesta, f'src="{FIRMA_PRUEBA}"')
+        self.assertContains(respuesta, "Cláusula de confidencialidad")
+        self.assertNotContains(respuesta, "No consta la aceptación")
+        self.assertNotContains(respuesta, "Aceptada por quien recibe")
 
     def test_exige_estados_clausula_y_firma(self):
         respuesta = self.client.post(
@@ -3326,6 +3329,14 @@ class EntregasEquiposTests(TestCase):
         self.assertContains(acta, "MARIA ISABEL BUENO")
         self.assertContains(acta, f'src="{FIRMA_PRUEBA}"')
         self.assertNotContains(acta, "CLAVE-SECRETA")
+        self.assertContains(acta, "Aceptada por el funcionario")
+
+        AsignacionEquipo.objects.filter(pk=asignacion.pk).update(clausula_aceptada=False)
+        historial = self.client.get(reverse("inventario:equipo_acta", args=[asignacion.pk]))
+        self.assertContains(historial, "Cláusula de responsabilidad")
+        self.assertContains(historial, f'src="{FIRMA_PRUEBA}"')
+        self.assertNotContains(historial, "No consta la aceptación")
+        self.assertNotContains(historial, "Aceptada por el funcionario")
 
     def test_entrega_se_registra_en_la_pestana_de_la_ficha(self):
         ficha = self.client.get(
@@ -4171,6 +4182,7 @@ class FichaRadioPestanasTests(TestCase):
         )
         self.assertContains(respuesta, "Acta de asignación de radio")
         self.assertContains(respuesta, "Registrar devolución del radio")
+        self.assertNotContains(respuesta, "No consta la aceptación")
         self.assertNotContains(respuesta, "Asignar radio")
         self.assertNotContains(respuesta, "Ver acta</span>")
 
