@@ -85,8 +85,9 @@ Lista de funcionarios con búsqueda, indicadores y cuántos equipos tiene cada u
 </form>
 
 <section class="jx-card jx-card-flush" aria-label="Personas">
-    <div class="jx-table-wrap">
-        <table class="jx-table">
+    <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+    <div class="jx-table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+        <table data-listado-tabla class="jx-table">
             <thead>
                 <tr><th>Persona</th><th>Cargo</th><th>Equipos a cargo</th><th class="num">Total</th><th>Estado</th></tr>
             </thead>
@@ -119,6 +120,7 @@ Lista de funcionarios con búsqueda, indicadores y cuántos equipos tiene cada u
             </tbody>
         </table>
     </div>
-    <div class="jx-table-foot">{{ filas|length }} persona{{ filas|length|pluralize }}</div>
+    {% include "inventario/_paginacion.html" with continuo=True %}
+    <div class="jx-table-foot">{{ page_obj.paginator.count }} persona{{ page_obj.paginator.count|pluralize }}</div>
 </section>
 {% endblock %}

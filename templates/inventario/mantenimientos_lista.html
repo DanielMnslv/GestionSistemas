@@ -85,6 +85,7 @@ Historial de intervenciones con búsqueda y filtros por tipo, técnico, resultad
                 <h2>Intervenciones realizadas</h2>
                 <p>{{ total_resultados }} de {{ total_registros }} registro{{ total_registros|pluralize }}</p>
             </div>
+            {% include "inventario/_tamano_listado.html" %}
         </div>
         <div class="table-wrap mant-hist-scroll" tabindex="0" role="region" aria-label="Historial desplazable de mantenimientos">
             <table class="mant-lista mant-hist">

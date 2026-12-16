@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from .models import Cliente, Puesto
 from .permisos import requiere_permiso
-from .views import filas_por_pagina, paginar
+from .paginacion import paginar
 
 
 class ClienteForm(forms.ModelForm):
@@ -79,7 +79,7 @@ def clientes_lista(request):
         puestos = ""
     formulario = ClienteForm()
     page_obj, parametros = paginar(
-        request, clientes.order_by("nombre"), filas_por_pagina(request, 10)
+        request, clientes.order_by("nombre", "pk"), 10
     )
     return render(request, "inventario/clientes_lista.html", {
         "pestana": "clientes",

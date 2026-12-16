@@ -19,13 +19,14 @@ Lista de retiros por estado, para el paz y salvo (vista retiros_lista).
 
 <nav class="jx-tabs" aria-label="Estado del retiro">
     {% for t in pestanas %}
-    <a class="jx-tab{% if estado == t.valor or not estado and t.valor == 'todos' %} is-active{% endif %}" href="?estado={{ t.valor }}">{{ t.etiqueta }}<span>{{ t.total }}</span></a>
+    <a class="jx-tab{% if estado == t.valor or not estado and t.valor == 'todos' %} is-active{% endif %}" href="?estado={{ t.valor }}&amp;pp={{ page_obj.paginator.per_page }}">{{ t.etiqueta }}<span>{{ t.total }}</span></a>
     {% endfor %}
 </nav>
 
 <section class="jx-card jx-card-flush" style="margin-top:14px">
-    <div class="jx-table-wrap">
-        <table class="jx-table">
+    <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+    <div class="jx-table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+        <table class="jx-table" data-listado-tabla>
             <thead><tr><th>Persona</th><th>Motivo</th><th>Fecha de retiro</th><th>Validación de equipos</th><th>Estado</th></tr></thead>
             <tbody>
             {% for f in filas %}
@@ -51,5 +52,6 @@ Lista de retiros por estado, para el paz y salvo (vista retiros_lista).
             </tbody>
         </table>
     </div>
+    {% include "inventario/_paginacion.html" with continuo=True %}
 </section>
 {% endblock %}

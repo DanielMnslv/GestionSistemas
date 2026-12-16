@@ -3,7 +3,7 @@ Paginación reutilizable. Espera page_obj y parametros (la consulta actual
 sin "page", para conservar los filtros).
 {% endcomment %}
 {% if page_obj.paginator.num_pages > 1 %}
-<nav class="paginacion" aria-label="Paginación">
+<nav class="paginacion" aria-label="Paginación"{% if continuo %} data-listado-pie{% endif %}>
     {% if page_obj.has_previous %}
         <a class="btn btn-light" href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page=1">Primera</a>
         <a class="btn btn-light" href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Anterior</a>
@@ -14,7 +14,7 @@ sin "page", para conservar los filtros).
     </span>
 
     {% if page_obj.has_next %}
-        <a class="btn btn-light" href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.next_page_number }}">Siguiente</a>
+        <a class="btn btn-light" data-listado-siguiente href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.next_page_number }}">Siguiente</a>
         <a class="btn btn-light" href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.paginator.num_pages }}">Última</a>
     {% endif %}
 </nav>

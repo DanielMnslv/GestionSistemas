@@ -11,7 +11,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.core.paginator import Paginator
+from inventario.paginacion import paginar
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.models import Group
@@ -152,7 +152,7 @@ def usuarios_lista(request):
         consulta = consulta.filter(groups__name=grupo)
 
     grupos = Group.objects.order_by("name").values_list("name", flat=True)
-    pagina = Paginator(consulta.distinct(), 30).get_page(request.GET.get("page"))
+    pagina, parametros = paginar(request, consulta.distinct(), 30)
     usuarios = list(pagina.object_list)
 
     personas = Funcionario.objects.filter(
@@ -174,6 +174,7 @@ def usuarios_lista(request):
         {
             "usuarios": usuarios,
             "page_obj": pagina,
+            "parametros": parametros,
             "q": busqueda,
             "estado": estado,
             "staff": staff,

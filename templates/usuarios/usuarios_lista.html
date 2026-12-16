@@ -68,8 +68,9 @@
 </form>
 
 <section class="jx-card jx-card-flush">
-    <div class="jx-table-wrap">
-        <table class="jx-table">
+    <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+    <div class="jx-table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+        <table data-listado-tabla class="jx-table">
             <thead><tr>
                 <th>Usuario</th><th>Nombre completo</th><th>Correo</th><th>Cédula</th>
                 <th>Área</th><th>Último ingreso</th><th>Activo</th>
@@ -95,12 +96,6 @@
             </tbody>
         </table>
     </div>
-    {% if page_obj.paginator.num_pages > 1 %}
-    <nav class="jx-table-foot" aria-label="Paginación">
-        {% if page_obj.has_previous %}<a href="?q={{ q|urlencode }}&estado={{ estado|urlencode }}&staff={{ staff|urlencode }}&superusuario={{ superusuario|urlencode }}&grupo={{ grupo|urlencode }}&page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
-        <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
-        {% if page_obj.has_next %}<a href="?q={{ q|urlencode }}&estado={{ estado|urlencode }}&staff={{ staff|urlencode }}&superusuario={{ superusuario|urlencode }}&grupo={{ grupo|urlencode }}&page={{ page_obj.next_page_number }}">Siguiente</a>{% endif %}
-    </nav>
-    {% endif %}
+    {% include "inventario/_paginacion.html" with continuo=True %}
 </section>
 {% endblock %}

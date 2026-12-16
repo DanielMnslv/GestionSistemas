@@ -45,8 +45,9 @@ Bitácora de auditoría con filtros por texto, acción, registro, usuario y fech
 </form>
 
 <section class="jx-card jx-card-flush">
-    <div class="jx-table-wrap">
-        <table class="jx-table jx-audit">
+    <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+    <div class="jx-table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+        <table data-listado-tabla class="jx-table jx-audit">
             <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th>Registro</th><th>Qué cambió</th></tr></thead>
             <tbody>
             {% for r in registros %}
@@ -75,5 +76,5 @@ Bitácora de auditoría con filtros por texto, acción, registro, usuario y fech
         </table>
     </div>
 </section>
-{% include "inventario/_paginacion.html" %}
+{% include "inventario/_paginacion.html" with continuo=True %}
 {% endblock %}

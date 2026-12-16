@@ -1,7 +1,7 @@
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
+from .paginacion import paginar
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -96,11 +96,7 @@ def regularizaciones_lista(request):
         consulta = consulta.filter(cedula_origen__icontains=cedula)
 
     # Paginación conservando los filtros de búsqueda.
-    parametros = request.GET.copy()
-    parametros.pop("page", None)
-
-    paginator = Paginator(consulta, 20)
-    page_obj = paginator.get_page(request.GET.get("page"))
+    page_obj, parametros = paginar(request, consulta, 20)
 
     return render(
         request,
@@ -111,7 +107,7 @@ def regularizaciones_lista(request):
             "estado_filtro": estado,
             "cedula_filtro": cedula,
             "estados": RegularizacionInventario.Estado.choices,
-            "parametros": parametros.urlencode(),
+            "parametros": parametros,
         },
     )
 
@@ -232,11 +228,7 @@ def regularizacion_detalle(request, pk):
     }
 
     # Paginación conservando los parámetros de consulta.
-    parametros = request.GET.copy()
-    parametros.pop("page", None)
-
-    paginator = Paginator(items, 30)
-    page_obj = paginator.get_page(request.GET.get("page"))
+    page_obj, parametros = paginar(request, items, 30)
 
     return render(
         request,
@@ -251,7 +243,7 @@ def regularizacion_detalle(request, pk):
                 RegularizacionInventario.Estado.COMPLETADA,
                 RegularizacionInventario.Estado.CANCELADA,
             ],
-            "parametros": parametros.urlencode(),
+            "parametros": parametros,
         },
     )
 

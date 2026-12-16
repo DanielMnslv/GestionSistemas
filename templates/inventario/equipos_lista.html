@@ -22,6 +22,7 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
                 <p>{{ total_resultados }} equipo{{ total_resultados|pluralize }}{% if n_filtros %} con los filtros aplicados{% else %} activos en el inventario{% endif %}</p>
             </div>
             <div class="jx-head-actions">
+                {% include "inventario/_tamano_listado.html" %}
                 <a class="jx-btn" href="{{ url_exportar }}" download><svg class="jx-i"><use href="#i-file"/></svg>Exportar a Excel</a>
                 {% if puede_registrar %}<a class="jx-btn jx-btn-primary" href="{{ url_registrar }}"><svg class="jx-i"><use href="#i-plus"/></svg>{{ texto_registrar }}</a>{% endif %}
             </div>
@@ -620,7 +621,7 @@ Vista equipos_lista (views_equipos.py). Los filtros que acepta están documentad
         var params = new URLSearchParams();
         datos.forEach(function (v, k) { if (v !== "" || k === "estado") params.append(k, v); });
         url.searchParams.forEach(function (v, k) {
-            if (k === "orden" || k === "direccion" || k.startsWith("col_")) params.set(k, v);
+            if (k === "pp" || k === "orden" || k === "direccion" || k.startsWith("col_")) params.set(k, v);
         });
         url.search = params.toString();
         return url.toString();

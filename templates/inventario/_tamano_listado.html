@@ -1,0 +1,20 @@
+{% if page_obj %}
+<form method="get" class="jx-tamano-listado" data-tamano-listado>
+    {% for clave, valores in request.GET.lists %}
+        {% if clave != "page" and clave != "pp" and clave != "exportar" %}
+            {% for valor in valores %}<input type="hidden" name="{{ clave }}" value="{{ valor }}">{% endfor %}
+        {% endif %}
+    {% endfor %}
+    <label>
+        {{ etiqueta_filas|default:"Filas por carga" }}
+        <select name="pp">
+            <option value="10"{% if page_obj.paginator.per_page == 10 %} selected{% endif %}>10</option>
+            <option value="20"{% if page_obj.paginator.per_page == 20 %} selected{% endif %}>20</option>
+            <option value="30"{% if page_obj.paginator.per_page == 30 %} selected{% endif %}>30</option>
+            <option value="50"{% if page_obj.paginator.per_page == 50 %} selected{% endif %}>50</option>
+            <option value="100"{% if page_obj.paginator.per_page == 100 %} selected{% endif %}>100</option>
+        </select>
+    </label>
+    <noscript><button type="submit">Aplicar</button></noscript>
+</form>
+{% endif %}

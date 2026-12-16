@@ -47,8 +47,9 @@ Lista de clientes con búsqueda y número de puestos; permite crear clientes (vi
             </div>
         </div>
         {% if clientes %}
-        <div class="table-wrap">
-            <table class="tabla-tarjetas mant-lista">
+        <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+        <div class="table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+            <table data-listado-tabla class="tabla-tarjetas mant-lista">
                 <thead>
                     <tr><th>Cliente</th><th>NIT</th><th>Puestos activos</th><th>Estado</th></tr>
                 </thead>
@@ -64,7 +65,7 @@ Lista de clientes con búsqueda y número de puestos; permite crear clientes (vi
                 </tbody>
             </table>
         </div>
-        {% include "inventario/_mant_pie.html" with total=total_resultados %}
+        {% include "inventario/_mant_pie.html" with total=total_resultados continuo=True %}
         {% else %}
         <p class="mant-vacio">No hay clientes con esos filtros.</p>
         {% endif %}
@@ -103,5 +104,4 @@ Lista de clientes con búsqueda y número de puestos; permite crear clientes (vi
 {% endif %}
 </div>
 
-{% include "inventario/_mant_ajuste_filas.html" with defecto=10 clave="clientesPp" %}
 {% endblock %}

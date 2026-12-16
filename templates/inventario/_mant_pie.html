@@ -1,5 +1,5 @@
 {% comment %}Pie de las listas de Mantenimiento: rango mostrado y paginación como en Equipos. Espera page_obj, parametros y total.{% endcomment %}
-<div class="table-footer mant-pie">
+<div class="table-footer mant-pie"{% if continuo %} data-listado-pie{% endif %}>
     <span class="mant-rango">{% if total %}Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ total }}{% endif %}</span>
     {% if page_obj.paginator.num_pages > 1 %}
     <nav class="eq-pag" aria-label="Paginación">
@@ -15,7 +15,7 @@
             <span>de {{ page_obj.paginator.num_pages }}</span>
         </label>
         {% if page_obj.has_next %}
-        <a href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.next_page_number }}" title="Siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a data-listado-siguiente href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.next_page_number }}" title="Siguiente" aria-label="Página siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
         <a href="?{{ parametros }}{% if parametros %}&amp;{% endif %}page={{ page_obj.paginator.num_pages }}" title="Última página" aria-label="Última página"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l6 6-6 6M17 6v12"/></svg></a>
         {% else %}
         <span class="off" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>

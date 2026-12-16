@@ -14,7 +14,7 @@ cada consulta está en ``calidad.py``.
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
+from .paginacion import paginar
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -64,12 +64,10 @@ def calidad_datos(request):
     elif seccion == "puestos":
         contexto["filas"] = calidad.grupos_radios_sin_puesto()
     elif seccion == "correos":
-        pagina = Paginator(calidad.funcionarios_sin_correo(), 50).get_page(
-            request.GET.get("page")
-        )
+        pagina, parametros = paginar(request, calidad.funcionarios_sin_correo(), 50)
         contexto.update({
             "page_obj": pagina,
-            "parametros": "seccion=correos",
+            "parametros": parametros,
             "filas": pagina.object_list,
             "formulario_archivo": CorreoFuncionarioForm(),
             "puede_personas": puede(request.user, "personas"),

@@ -16,8 +16,8 @@ from ..permisos import puede
 from .exportacion import exportar_pdf, exportar_xlsx, formatear_valor, tono_texto
 from .registro import informes_por_categoria, obtener_informe
 
-POR_PAGINA_OPCIONES = (10, 25, 50, 100)
-POR_PAGINA_INICIAL = 25
+POR_PAGINA_OPCIONES = (10, 20, 30, 50, 100)
+POR_PAGINA_INICIAL = 30
 CLASE_TONO = {"green": "mant-vigente", "amber": "mant-proximo", "red": "mant-vencido"}
 
 

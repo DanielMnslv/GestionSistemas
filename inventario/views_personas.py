@@ -16,6 +16,7 @@ from .models import (
     ItemRetiro,
     RetiroFuncionario,
 )
+from .paginacion import paginar
 from .permisos import puede, requiere_permiso
 from .personas import (
     cancelar_retiro,
@@ -134,7 +135,7 @@ def personas_lista(request):
     tipo = request.GET.get("tipo", "")
     tipo_persona = request.GET.get("tipo_persona", "")
 
-    personas = Funcionario.objects.all()
+    personas = Funcionario.objects.order_by("nombre_completo", "pk")
     if q:
         personas = personas.filter(
             Q(nombre_completo__icontains=q)
@@ -182,8 +183,10 @@ def personas_lista(request):
             activo=True, estado_persona=Funcionario.EstadoPersona.ACTIVA
         ) if conteos.get(p.cedula.strip())
     )
+    page_obj, parametros = paginar(request, filas, 30)
     return render(request, "personas/lista.html", {
-        "filas": filas,
+        "filas": page_obj.object_list,
+        "page_obj": page_obj, "parametros": parametros,
         "q": q, "estado": estado, "con": con, "tipo": tipo,
         "tipo_persona": tipo_persona,
         "tipos_persona": Funcionario.TipoPersona.choices,
@@ -435,13 +438,15 @@ def retiros_lista(request):
         retiros = retiros.filter(estado=estado)
     else:
         estado = ""
-    filas = [{"r": r, "res": resumen_retiro(r)} for r in retiros.prefetch_related("items")[:200]]
+    page_obj, parametros = paginar(request, retiros.prefetch_related("items"), 30)
+    filas = [{"r": r, "res": resumen_retiro(r)} for r in page_obj.object_list]
     conteo = {
         v: RetiroFuncionario.objects.filter(estado=v).count()
         for v in RetiroFuncionario.Estado.values
     }
     return render(request, "personas/retiros.html", {
         "filas": filas, "estado": estado,
+        "page_obj": page_obj, "parametros": parametros,
         "pestanas": [
             {"valor": v, "etiqueta": l, "total": conteo[v]}
             for v, l in RetiroFuncionario.Estado.choices

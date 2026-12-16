@@ -521,6 +521,17 @@ html[data-tema="dark"] .jx-tab.is-active span { color: #0d1020; }
 .jx-table-foot { padding: 12px 16px; border-top: 1px solid var(--jx-line); font-size: 12.5px; color: var(--jx-muted); }
 .jx-card > .jx-table-wrap { margin-top: 14px; }
 .jx-card-flush > .jx-table-wrap { margin: 0; }
+.jx-tamano-listado { display: flex; align-items: center; justify-content: flex-end; margin: 0; }
+.jx-tamano-listado label { display: inline-flex; align-items: center; gap: 8px; color: var(--jx-muted); font-size: 13px; }
+.jx-tamano-listado select { padding: 6px 8px; border: 1px solid var(--jx-line); border-radius: 8px; background: var(--jx-surface); color: var(--jx-text); }
+.jx-tamano-listado-barra { padding: 6px 14px; }
+.jx-listado-continuacion { padding: 8px 12px; text-align: center; font-size: .875rem; }
+.jx-listado-continuacion span:not(:empty) { margin-inline-end: 8px; }
+[data-listado-pie][hidden] { display: none; }
+.jx-listado-scroll { overflow: auto; max-height: 72dvh; }
+.lista-fija-page .mant-resultados .jx-listado-scroll { overflow: auto; }
+.jx-listado-scroll [data-listado-tabla] thead th { position: sticky; top: 0; z-index: 1; }
+[data-listado-tabla] td, [data-listado-tabla] th { padding-block: 6px; }
 .jx-mant-desglose { margin-top: 18px; }
 .jx-mant-desglose .jx-table tbody th { background: transparent; font-size: inherit; text-transform: none; letter-spacing: normal; }
 .jx-mant-desglose .jx-table td { padding-block: 6px; }

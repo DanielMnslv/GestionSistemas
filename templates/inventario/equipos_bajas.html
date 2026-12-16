@@ -37,8 +37,9 @@ Baúl de bajas: equipos que salieron del inventario, con pestañas por tipo (vis
 </form>
 
 <section class="jx-card jx-card-flush jx-baul">
-    <div class="jx-table-wrap">
-        <table class="jx-table">
+    <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+    <div class="jx-table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+        <table data-listado-tabla class="jx-table">
             <thead><tr><th>Placa</th><th>Equipo</th><th>Serial</th><th>Fecha de baja</th><th>Motivo</th><th>Quién la dio de baja</th></tr></thead>
             <tbody>
             {% for e in bajas %}
@@ -56,5 +57,6 @@ Baúl de bajas: equipos que salieron del inventario, con pestañas por tipo (vis
             </tbody>
         </table>
     </div>
+    {% include "inventario/_paginacion.html" with continuo=True %}
 </section>
 {% endblock %}

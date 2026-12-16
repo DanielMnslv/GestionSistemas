@@ -31,7 +31,7 @@
             if (valor.trim()) params.set(clave, valor);
         });
         url.searchParams.forEach((valor, clave) => {
-            if (clave === "orden" || clave === "direccion" || clave.startsWith("col_")) {
+            if (clave === "pp" || clave === "orden" || clave === "direccion" || clave.startsWith("col_")) {
                 params.set(clave, valor);
             }
         });

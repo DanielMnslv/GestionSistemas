@@ -1958,6 +1958,13 @@ class PaginacionListasTests(TestCase):
         )
         self.assertNotContains(siguiente, "Cargar más intervenciones")
 
+        con_tamano = self.client.get(url, {"q": "Limpieza", "pp": 20})
+        self.assertEqual(len(con_tamano.context["mantenimientos"]), 20)
+        self.assertContains(con_tamano, '<option value="20" selected>20</option>', html=True)
+        siguiente = self.client.get(url + con_tamano.context["url_bloque_siguiente"])
+        self.assertEqual(siguiente.context["page_obj"].paginator.per_page, 20)
+        self.assertEqual(siguiente.context["total_resultados"], 60)
+
     def test_historial_filtra_por_texto_visible_en_mas_de_una_columna(self):
         esperado = MantenimientoEquipo.objects.get(equipo__placa="RAD-000")
         MantenimientoEquipo.objects.filter(pk=esperado.pk).update(
@@ -2503,6 +2510,13 @@ class InventarioEquiposVistasTests(TestCase):
             ["PC--12", "PC--11", "PC--09", "PC--06", "PC--04", "PC--02"],
         )
         self.assertNotContains(siguiente, 'class="eq-cargar-mas"')
+
+        con_tamano = self.client.get(url, {**parametros, "pp": 10})
+        self.assertEqual(len(con_tamano.context["equipos"]), 10)
+        self.assertContains(con_tamano, '<option value="10" selected>10</option>', html=True)
+        siguiente = self.client.get(con_tamano.context["url_bloque_siguiente"])
+        self.assertEqual(siguiente.context["equipos"][0].placa, "PC--32")
+        self.assertEqual(siguiente.context["page_obj"].paginator.per_page, 10)
 
         parametros.update(col_responsable="jose", col_sistema="linux")
         respuesta = self.client.get(url, parametros)

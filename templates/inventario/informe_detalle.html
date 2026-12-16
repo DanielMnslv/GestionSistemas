@@ -68,8 +68,8 @@ Vista previa de un informe con sus filtros, totales y tabla, y los botones para 
             </div>
         </div>
         {% if filas %}
-        <div class="table-wrap">
-            <table class="tabla-tarjetas mant-lista informe-tabla">
+        <div class="table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+            <table data-listado-tabla class="tabla-tarjetas mant-lista informe-tabla">
                 <thead>
                     <tr>{% for columna in columnas %}<th{% if columna.alinear == "der" %} class="num"{% elif columna.alinear == "centro" %} class="centro"{% endif %}>{{ columna.titulo }}</th>{% endfor %}</tr>
                 </thead>
@@ -85,10 +85,10 @@ Vista previa de un informe con sus filtros, totales y tabla, y los botones para 
             </table>
         </div>
         <div class="informe-pie">
-            {% include "inventario/_paginacion.html" %}
+            {% include "inventario/_paginacion.html" with continuo=True %}
             <form method="get" class="informe-por-pagina">
                 {% for campo in campos %}{% if campo.valor %}<input type="hidden" name="{{ campo.clave }}" value="{{ campo.valor }}">{% endif %}{% endfor %}
-                <label for="por_pagina">Filas por página</label>
+                <label for="por_pagina">Filas por carga</label>
                 <select id="por_pagina" name="por_pagina" onchange="this.form.submit()">
                     {% for n in por_pagina_opciones %}<option value="{{ n }}"{% if n == por_pagina %} selected{% endif %}>{{ n }}</option>{% endfor %}
                 </select>

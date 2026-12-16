@@ -56,8 +56,9 @@ Política de seguridad: estado de cada computador (última verificación, cumpli
             {% if total_seleccion %}<a class="btn btn-light" href="?{{ parametros }}{% if parametros %}&amp;{% endif %}exportar=xlsx">Exportar a Excel</a>{% endif %}
         </div>
         {% if equipos %}
-        <div class="table-wrap">
-            <table class="tabla-tarjetas mant-lista">
+        <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+        <div class="table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+            <table data-listado-tabla class="tabla-tarjetas mant-lista">
                 <thead>
                     <tr><th>Equipo</th><th>Responsable / Ubicación</th><th>Estado</th><th>Última verificación</th><th>Vence</th><th>Acciones</th></tr>
                 </thead>
@@ -78,7 +79,7 @@ Política de seguridad: estado de cada computador (última verificación, cumpli
                 </tbody>
             </table>
         </div>
-        {% include "inventario/_mant_pie.html" with total=total_seleccion %}
+        {% include "inventario/_mant_pie.html" with total=total_seleccion continuo=True %}
         {% else %}
         <p class="mant-vacio">No hay equipos con esos filtros.{% if hay_filtros %} <a href="{% url 'inventario:politica_lista' %}?vista=equipos">Quitar filtros</a>{% endif %}</p>
         {% endif %}
@@ -129,8 +130,9 @@ Política de seguridad: estado de cada computador (última verificación, cumpli
                 <p>{{ total_resultados }} de {{ total_registros }} registro{{ total_registros|pluralize }} · las más recientes primero</p>
             </div>
         </div>
-        <div class="table-wrap">
-            <table class="tabla-tarjetas mant-lista mant-hist">
+        <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+        <div class="table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+            <table data-listado-tabla class="tabla-tarjetas mant-lista mant-hist">
                 <thead>
                     <tr><th>Equipo</th><th>Fecha</th><th>Especialista</th><th>Responsable</th><th>Resultado</th><th>Acciones</th></tr>
                 </thead>
@@ -150,10 +152,9 @@ Política de seguridad: estado de cada computador (última verificación, cumpli
                 </tbody>
             </table>
         </div>
-        {% include "inventario/_mant_pie.html" with total=total_resultados %}
+        {% include "inventario/_mant_pie.html" with total=total_resultados continuo=True %}
     </section>
     {% endif %}
 </div>
 
-{% include "inventario/_mant_ajuste_filas.html" with defecto=defecto_filas clave="politicaPpIntento" %}
 {% endblock %}

@@ -121,8 +121,9 @@
             <span class="jr-status">{{ page_obj.paginator.count }} procesos</span>
         </div>
 
-        <div class="jr-table-wrap">
-            <table class="jr-table">
+        <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+        <div class="jr-table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+            <table data-listado-tabla class="jr-table">
                 <thead>
                     <tr>
                         <th>Responsable</th>
@@ -177,7 +178,7 @@
         </div>
     </section>
 
-    {% include "inventario/_paginacion.html" %}
+    {% include "inventario/_paginacion.html" with continuo=True %}
 
 </div>
 {% endblock %}

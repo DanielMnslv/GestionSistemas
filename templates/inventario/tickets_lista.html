@@ -70,8 +70,9 @@ Bandeja de solicitudes de soporte con pestañas (activas, sin técnico, mías, a
 </form>
 
 <section class="jx-card jx-card-flush">
-    <div class="jx-table-wrap">
-        <table class="jx-table">
+    <div class="jx-tamano-listado-barra">{% include "inventario/_tamano_listado.html" %}</div>
+    <div class="jx-table-wrap jx-listado-scroll" tabindex="0" role="region" aria-label="Listado desplazable">
+        <table data-listado-tabla class="jx-table">
             <thead><tr><th>Solicitud</th><th>Equipo</th><th>Solicitante</th><th>Técnico y visita</th><th>Estado</th></tr></thead>
             <tbody>
             {% for t in tickets %}
@@ -93,5 +94,5 @@ Bandeja de solicitudes de soporte con pestañas (activas, sin técnico, mías, a
         </table>
     </div>
 </section>
-{% include "inventario/_paginacion.html" %}
+{% include "inventario/_paginacion.html" with continuo=True %}
 {% endblock %}

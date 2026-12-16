@@ -51,7 +51,8 @@ from .models import (
 from .permisos import puede, requiere_permiso
 from .orden import orden_natural, orden_natural_placa, texto_columna
 from .radio_componentes import destinos_radio_para_transferencia
-from .views import filas_por_pagina, paginar, pide_modal
+from .paginacion import filas_por_pagina, paginar
+from .views import pide_modal
 
 
 def detalle_de(equipo):
@@ -1029,6 +1030,9 @@ def equipos_lista(request):
     seleccion.update({f"col_{clave}": texto for clave, texto in filtros_columnas.items()})
     if orden:
         seleccion.update(orden=orden, direccion=direccion)
+    cantidad = filas_por_pagina(request, 30)
+    if "pp" in request.GET:
+        seleccion["pp"] = cantidad
     n_filtros += len(filtros_columnas)
 
     ordenados = _aplicar_columnas(
@@ -1044,7 +1048,7 @@ def equipos_lista(request):
     filtros_activos = _chips_filtros(seleccion)
     filtros_activos.extend({
         "texto": f"{columnas[clave][0]}: {texto}",
-        "quitar": _url_lista(seleccion, pp=request.GET.get("pp"), **{f"col_{clave}": ""}),
+        "quitar": _url_lista(seleccion, **{f"col_{clave}": ""}),
     } for clave, texto in filtros_columnas.items())
     total_sin_tipo = sum(conteo_tipos.values())
     pestanas = [{
@@ -1136,7 +1140,7 @@ def equipos_lista(request):
         "equipos": page_obj.object_list,
         "page_obj": page_obj,
         "url_bloque_siguiente": (
-            _url_lista(seleccion, page=page_obj.next_page_number())
+            _url_lista(seleccion, pp=page_obj.paginator.per_page, page=page_obj.next_page_number())
             if page_obj.has_next() else ""
         ),
         "total_resultados": page_obj.paginator.count,
@@ -1168,7 +1172,7 @@ def equipos_lista(request):
         "n_filtros": n_filtros,
         "pestanas": pestanas,
         "filtros_activos": filtros_activos,
-        "url_limpiar": reverse("inventario:equipos_lista"),
+        "url_limpiar": _url_lista({"pp": seleccion.get("pp")}),
         "url_exportar": _url_lista(seleccion, exportar="xlsx"),
         "tipos": [
             (valor, etiqueta, conteos.get(valor, 0))
@@ -1877,13 +1881,7 @@ def panel_mantenimientos(request):
     if request.GET.get("exportar") == "xlsx":
         return _exportar_mantenimientos(seleccion, hoy)
 
-    # En escritorio la página ajusta "pp" (filas por página) a la altura
-    # disponible para que la lista no necesite barra de desplazamiento.
-    try:
-        por_pagina = max(3, min(50, int(request.GET.get("pp", 10))))
-    except ValueError:
-        por_pagina = 10
-    page_obj, parametros = paginar(request, seleccion, por_pagina)
+    page_obj, parametros = paginar(request, seleccion, 10)
 
     titulo_lista = etiquetas_estado.get(estado, "Todos los equipos")
     if tipo:
@@ -2349,7 +2347,7 @@ def politica_lista(request):
         if request.GET.get("exportar") == "xlsx":
             return _exportar_politica(seleccion, hoy)
 
-        page_obj, parametros = paginar(request, seleccion, filas_por_pagina(request, 10))
+        page_obj, parametros = paginar(request, seleccion, 10)
         titulo = etiquetas_estado.get(estado, "Todos los equipos")
         if tipo:
             titulo = f"{titulo} · {etiquetas_tipo[tipo]}"
@@ -2414,7 +2412,7 @@ def politica_lista(request):
                 verificaciones = verificaciones.exclude(pk__in=con_incumplimiento)
         else:
             resultado = ""
-        page_obj, parametros = paginar(request, verificaciones, filas_por_pagina(request, 50))
+        page_obj, parametros = paginar(request, verificaciones, 50)
         ctx.update({
             "verificaciones": page_obj.object_list,
             "page_obj": page_obj,
@@ -2560,7 +2558,8 @@ def equipos_bajas(request):
         bajas = bajas.filter(tipo=tipo)
     else:
         tipo = ""
-    bajas = list(bajas.order_by("-fecha_baja", "-actualizado_en", "placa"))
+    page_obj, parametros = paginar(request, bajas.order_by("-fecha_baja", "-actualizado_en", "placa"), 30)
+    bajas = list(page_obj.object_list)
 
     # Quién la dio de baja, según la auditoría (desde que existe).
     quien = {}
@@ -2579,6 +2578,7 @@ def equipos_bajas(request):
     )
     return render(request, "inventario/equipos_bajas.html", {
         "bajas": bajas,
+        "page_obj": page_obj, "parametros": parametros,
         "q": q, "tipo": tipo,
         "total": sum(conteo.values()),
         "pestanas": [

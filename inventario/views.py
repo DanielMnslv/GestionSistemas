@@ -18,7 +18,6 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from urllib.parse import urlencode
 from django.views.decorators.clickjacking import xframe_options_sameorigin
-from django.core.paginator import Paginator
 from django.utils.dateparse import parse_datetime
 
 from .forms import (
@@ -30,6 +29,7 @@ from .forms import (
     RadioForm,
 )
 from .orden import orden_natural, orden_natural_placa, orden_placa, texto_columna
+from .paginacion import paginar
 from .permisos import puede, requiere_permiso
 from .radio_componentes import (
     COMPONENTES_TRANSFERIBLES_RADIO,
@@ -114,25 +114,6 @@ def contexto_modal(formulario, equipo_fijo, titulo, accion, variante):
             formulario.fields["equipo"].label_from_instance(equipo_fijo)
         )
     return contexto
-
-
-def paginar(request, consulta, por_pagina):
-    """Página pedida y la consulta actual sin "page" (para los enlaces)."""
-    page_obj = Paginator(consulta, por_pagina).get_page(
-        request.GET.get("page")
-    )
-    parametros = request.GET.copy()
-    parametros.pop("page", None)
-    return page_obj, parametros.urlencode()
-
-
-def filas_por_pagina(request, defecto):
-    """Filas por página: la página de escritorio la ajusta a la altura de la
-    pantalla con el parámetro "pp" (ver _mant_ajuste_filas.html)."""
-    try:
-        return max(3, min(100, int(request.GET.get("pp", defecto))))
-    except ValueError:
-        return defecto
 
 
 def _volver_a_equipos(radio_id):
@@ -543,6 +524,7 @@ def mantenimientos_lista(request):
     volver_lista = request.path + (f"?{params.urlencode()}" if params else "")
     siguiente = ""
     if page_obj.has_next():
+        params["pp"] = page_obj.paginator.per_page
         params["page"] = page_obj.next_page_number()
         siguiente = f"?{params.urlencode()}"
 
@@ -766,9 +748,7 @@ def mantenimientos_programados_lista(request):
     else:
         fecha_hasta = ""
 
-    page_obj, parametros = paginar(
-        request, programaciones, filas_por_pagina(request, 50)
-    )
+    page_obj, parametros = paginar(request, programaciones, 50)
 
     return render(
         request,
