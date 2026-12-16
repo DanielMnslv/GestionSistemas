@@ -126,6 +126,21 @@ html:has(> body.acta-embed) { overflow-y: auto; scrollbar-width: thin; }
 
 .acta-embed .acta-compacta .acta-firma img { max-width: 100%; max-height: 70px; }
 
+@media screen {
+    .acta-embed .acta-compacta .acta-tabla {
+        min-width: 0;
+        table-layout: fixed;
+    }
+
+    .acta-embed .acta-compacta .acta-tabla th,
+    .acta-embed .acta-compacta .acta-tabla td {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .acta-embed .acta-compacta .acta-tabla th { width: 45%; }
+}
+
 @media (max-width: 720px) {
     .acta-embed .acta.acta-compacta { display: block; }
     .acta-embed .acta-compacta h1 { padding-right: 0; }
