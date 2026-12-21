@@ -57,7 +57,88 @@ Bitácora de auditoría con filtros por texto, acción, registro, usuario y fech
                     <td><span class="jx-badge {% if r.accion == 'CREAR' %}jx-badge-ok{% elif r.accion == 'ELIMINAR' or r.accion == 'INGRESO_FALLIDO' %}jx-badge-bad{% elif r.accion == 'EDITAR' %}jx-badge-primary{% endif %}">{{ r.get_accion_display }}</span></td>
                     <td><strong>{{ r.modelo }}</strong><small class="muted" style="display:block">{{ r.objeto_texto|default:r.descripcion }}</small></td>
                     <td>
-                        {% if r.cambios %}
+
+<div style="margin-bottom:10px;">
+    {% if r.rectificacion %}
+
+        <span class="jx-badge {% if r.rectificacion.estado == 'APROBADA' %}jx-badge-ok{% elif r.rectificacion.estado == 'RECHAZADA' %}jx-badge-bad{% else %}jx-badge-primary{% endif %}">
+            Rectificacion: {{ r.rectificacion.get_estado_display }}
+        </span>
+
+        <details style="margin-top:8px;">
+            <summary>Consultar rectificacion</summary>
+
+            <p><strong>Motivo:</strong> {{ r.rectificacion.motivo }}</p>
+            <p><strong>Evidencia:</strong> {{ r.rectificacion.evidencia }}</p>
+            <p><strong>Solicitante:</strong> {{ r.rectificacion.solicitante }}</p>
+            <p><strong>Fecha:</strong> {{ r.rectificacion.fecha_solicitud }}</p>
+
+            {% if r.rectificacion.autorizado_por %}
+                <p><strong>Resuelto por:</strong> {{ r.rectificacion.autorizado_por }}</p>
+                <p><strong>Fecha de resolucion:</strong> {{ r.rectificacion.fecha_resolucion }}</p>
+            {% endif %}
+        </details>
+
+        {% if r.rectificacion.estado == "PENDIENTE" %}
+            {% if request.user.is_superuser %}
+                {% if request.user.pk != r.rectificacion.solicitante_id %}
+
+                    <form method="post"
+                          action="{% url 'inventario:auditoria_resolver_rectificacion' r.rectificacion.pk %}"
+                          style="margin-top:8px;">
+
+                        {% csrf_token %}
+
+                        <button type="submit" name="decision" value="aprobar">
+                            Aprobar
+                        </button>
+
+                        <button type="submit" name="decision" value="rechazar">
+                            Rechazar
+                        </button>
+
+                    </form>
+
+                {% endif %}
+            {% endif %}
+        {% endif %}
+
+    {% elif perms.inventario.add_rectificacionauditoria %}
+
+        <details>
+            <summary>Solicitar rectificacion</summary>
+
+            <form method="post"
+                  action="{% url 'inventario:auditoria_solicitar_rectificacion' r.pk %}">
+
+                {% csrf_token %}
+
+                <label>Motivo de la rectificacion</label>
+
+                <textarea name="motivo"
+                          minlength="20"
+                          required
+                          rows="3"
+                          style="width:100%;"></textarea>
+
+                <label>Evidencia de la correccion</label>
+
+                <textarea name="evidencia"
+                          required
+                          rows="2"
+                          style="width:100%;"></textarea>
+
+                <button type="submit">
+                    Enviar solicitud
+                </button>
+
+            </form>
+        </details>
+
+    {% endif %}
+</div>
+
+{% if r.cambios %}
                         <details>
                             <summary>{{ r.cambios|length }} campo{{ r.cambios|length|pluralize }}</summary>
                             <ul class="jx-audit-cambios">

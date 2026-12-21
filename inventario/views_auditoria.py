@@ -23,7 +23,12 @@ def _fecha(texto):
 @requiere_permiso("auditoria")
 def auditoria_lista(request):
     """Bitácora de auditoría con filtros por texto, acción, modelo, usuario y fechas."""
-    registros = RegistroAuditoria.objects.select_related("usuario")
+    registros = RegistroAuditoria.objects.select_related(
+        "usuario",
+        "rectificacion",
+        "rectificacion__solicitante",
+        "rectificacion__autorizado_por",
+    )
     q = request.GET.get("q", "").strip()
     accion = request.GET.get("accion", "")
     modelo = request.GET.get("modelo", "")
@@ -65,3 +70,78 @@ def auditoria_lista(request):
         "usuarios": todos.order_by("usuario_nombre").values_list("usuario_nombre", flat=True).distinct(),
         "hay_filtros": any([q, accion, modelo, usuario, desde, hasta]),
     })
+
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.shortcuts import redirect, get_object_or_404
+from django.views.decorators.http import require_POST
+
+from .models import RectificacionAuditoria
+from .rectificaciones import (
+    solicitar_rectificacion,
+    resolver_rectificacion,
+)
+
+
+@login_required
+@requiere_permiso("auditoria")
+@require_POST
+def auditoria_solicitar_rectificacion(request, registro_id):
+
+    registro = get_object_or_404(
+        RegistroAuditoria,
+        pk=registro_id,
+    )
+
+    try:
+        solicitar_rectificacion(
+            registro_id=registro.pk,
+            usuario=request.user,
+            motivo=request.POST.get("motivo", ""),
+            evidencia=request.POST.get("evidencia", ""),
+        )
+
+        messages.success(
+            request,
+            "Solicitud de rectificacion registrada correctamente."
+        )
+
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+
+    return redirect("inventario:auditoria")
+
+
+@login_required
+@requiere_permiso("auditoria")
+@require_POST
+def auditoria_resolver_rectificacion(request, rectificacion_id):
+
+    rectificacion = get_object_or_404(
+        RectificacionAuditoria,
+        pk=rectificacion_id,
+    )
+
+    decision = request.POST.get("decision")
+
+    if decision not in ("aprobar", "rechazar"):
+        messages.error(request, "Decision no valida.")
+        return redirect("inventario:auditoria")
+
+    try:
+        resolver_rectificacion(
+            rectificacion_id=rectificacion.pk,
+            usuario=request.user,
+            aprobar=decision == "aprobar",
+        )
+
+        messages.success(
+            request,
+            "Resolucion registrada correctamente."
+        )
+
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+
+    return redirect("inventario:auditoria")

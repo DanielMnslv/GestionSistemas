@@ -76,6 +76,18 @@ urlpatterns = [
     ),
     path("equipos/nuevo/", views_equipos.equipo_crear, name="equipo_crear"),
     path("auditoria/", views_auditoria.auditoria_lista, name="auditoria"),
+
+    path(
+        "auditoria/<int:registro_id>/rectificar/",
+        views_auditoria.auditoria_solicitar_rectificacion,
+        name="auditoria_solicitar_rectificacion",
+    ),
+    path(
+        "auditoria/rectificacion/<int:rectificacion_id>/resolver/",
+        views_auditoria.auditoria_resolver_rectificacion,
+        name="auditoria_resolver_rectificacion",
+    ),
+
     # Solicitudes de soporte (mesa de ayuda)
     path("solicitudes/", views_tickets.tickets_lista, name="tickets_lista"),
     path("solicitudes/nueva/", views_tickets.ticket_crear, name="ticket_crear"),

@@ -2323,3 +2323,54 @@ class ItemRegularizacionInventario(models.Model):
             f"{self.equipo.placa} - "
             f"{self.get_resultado_display()}"
         )
+
+
+class RectificacionAuditoria(models.Model):
+    registro = models.OneToOneField(
+        RegistroAuditoria,
+        on_delete=models.PROTECT,
+        related_name="rectificacion",
+    )
+
+    motivo = models.TextField()
+
+    solicitante = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="rectificaciones_solicitadas",
+    )
+
+    autorizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="rectificaciones_autorizadas",
+        null=True,
+        blank=True,
+    )
+
+    estado = models.CharField(
+        max_length=20,
+        choices=[
+            ("PENDIENTE", "Pendiente"),
+            ("APROBADA", "Aprobada"),
+            ("RECHAZADA", "Rechazada"),
+        ],
+        default="PENDIENTE",
+    )
+
+    evidencia = models.TextField(blank=True)
+
+    fecha_solicitud = models.DateTimeField(auto_now_add=True)
+
+    fecha_resolucion = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        verbose_name = "Rectificacion de auditoria"
+        verbose_name_plural = "Rectificaciones de auditoria"
+        ordering = ["-fecha_solicitud"]
+
+    def __str__(self):
+        return f"Rectificacion #{self.pk} - {self.estado}"
