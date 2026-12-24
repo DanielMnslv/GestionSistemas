@@ -98,42 +98,6 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
     {% endif %}
 </div>
 
-{% if not tipo_dashboard %}
-<section class="jx-card jx-card-flush jx-mant-desglose" aria-labelledby="t-tipos">
-    <div class="jx-card-head"><h2 id="t-tipos">Inventario por tipo de equipo</h2></div>
-    {% if tipos %}
-    <div class="jx-table-wrap" tabindex="0" role="region" aria-labelledby="t-tipos">
-        <table class="jx-table">
-            <thead><tr>
-                <th scope="col">Tipo de equipo</th><th scope="col" class="num">Activos</th>
-                <th scope="col" class="num">Operativos</th><th scope="col" class="num">Regulares</th>
-                <th scope="col" class="num">No operativos</th><th scope="col" class="num">Sin estado</th>
-                <th scope="col" class="num">Entregados</th><th scope="col" class="num">En bodega</th>
-                <th scope="col" class="num">Por revisar</th>
-            </tr></thead>
-            <tbody>
-                {% for t in tipos %}
-                <tr>
-                    <th scope="row"><a href="?tipo={{ t.tipo|urlencode }}">{{ t.nombre }}</a></th>
-                    <td class="num"><a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}">{{ t.total }}</a></td>
-                    <td class="num">{% if t.ok %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;estado_operativo=OPERATIVO">{{ t.ok }}</a>{% else %}0{% endif %}</td>
-                    <td class="num">{{ t.reg }}</td>
-                    <td class="num">{% if t.mal %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;estado_operativo=NO_OPERATIVO">{{ t.mal }}</a>{% else %}0{% endif %}</td>
-                    <td class="num">{{ t.sin }}</td>
-                    <td class="num">{% if t.entregados %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;disponibilidad=entregado">{{ t.entregados }}</a>{% else %}0{% endif %}</td>
-                    <td class="num">{% if t.bodega %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;disponibilidad=en_inventario">{{ t.bodega }}</a>{% else %}0{% endif %}</td>
-                    <td class="num">{% if t.revision %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;revision=si">{{ t.revision }}</a>{% else %}0{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% else %}
-    <div class="jx-empty"><p>No hay equipos activos.</p></div>
-    {% endif %}
-</section>
-{% endif %}
-
 <section class="jx-card jx-card-flush jx-mant-desglose" aria-labelledby="t-mant-desglose">
     <div class="jx-card-head">
         <div>
