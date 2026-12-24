@@ -533,6 +533,33 @@ html[data-tema="dark"] .jx-tab.is-active span { color: #0d1020; }
 .jx-listado-scroll [data-listado-tabla] thead th { position: sticky; top: 0; z-index: 1; }
 [data-listado-tabla] td, [data-listado-tabla] th { padding-block: 6px; }
 .jx-mant-desglose { margin-top: 18px; }
+.jx-dashboard-tipos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 10px;
+    border: 1px solid var(--jx-line);
+    border-radius: var(--jx-radius);
+    background: var(--jx-surface);
+}
+.jx-dashboard-tipos a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    color: var(--jx-text);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+.jx-dashboard-tipos a span { color: var(--jx-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.jx-dashboard-tipos a:hover { background: var(--jx-surface-2); }
+.jx-dashboard-tipos a[aria-current="page"] { background: var(--jx-primary-soft); color: var(--jx-primary); }
+.jx-dashboard-tipos a[aria-current="page"] span { color: inherit; }
+.jx-dashboard-alcance { margin: 0 0 14px; color: var(--jx-text); font-size: 17px; }
 .jx-mant-desglose .jx-table tbody th { background: transparent; font-size: inherit; text-transform: none; letter-spacing: normal; }
 .jx-mant-desglose .jx-table td { padding-block: 6px; }
 .jx-mant-desglose tfoot { background: var(--jx-surface-2); }
@@ -1129,4 +1156,34 @@ td .mant-accion { min-height: 26px; padding: 0 10px; font-size: 12px; }
     background: var(--jx-surface-soft);
     color: var(--jx-muted);
     cursor: not-allowed;
+}
+
+
+/* JANO: exencion de mantenimiento */
+:root {
+    --jx-c-exento: #2563eb;
+    --jx-exento: #1d4ed8;
+    --jx-exento-soft: #dbeafe;
+}
+
+html[data-tema="dark"] {
+    --jx-c-exento: #60a5fa;
+    --jx-exento: #93c5fd;
+    --jx-exento-soft: rgba(59, 130, 246, .18);
+}
+
+.c-exento,
+.mant-tramo.mant-no_requiere {
+    background: var(--jx-c-exento);
+}
+
+.mant-num.mant-no_requiere,
+.mant-etiqueta.mant-no_requiere,
+.jx-badge-exento {
+    color: var(--jx-exento);
+    background: var(--jx-exento-soft);
+}
+
+.semaforo-no_requiere {
+    color: var(--jx-exento);
 }

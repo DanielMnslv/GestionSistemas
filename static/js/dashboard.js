@@ -53,10 +53,10 @@
             graficos.push(new Chart(dona, {
                 type: "doughnut",
                 data: {
-                    labels: ["Vencido", "Sin mantenimiento", "Vence en 30 días", "Vigente"],
+                    labels: ["Vencido", "Sin mantenimiento", "Vence en 30 días", "Vigente", "No requiere mantenimiento"],
                     datasets: [{
                         data: m,
-                        backgroundColor: [css("--jx-c-bad"), css("--jx-c-none"), css("--jx-c-warn"), css("--jx-c-ok")],
+                        backgroundColor: [css("--jx-c-bad"), css("--jx-c-none"), css("--jx-c-warn"), css("--jx-c-ok"), css("--jx-c-exento")],
                         borderColor: css("--jx-surface"), borderWidth: 3, hoverOffset: 6
                     }]
                 },

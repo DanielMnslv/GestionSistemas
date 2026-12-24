@@ -63,16 +63,25 @@ def _pcts(c, total):
 
 def _tipos(activos):
     """Conteo de equipos activos por tipo y estado (bueno, regular, malo, sin dato)."""
+    from .views_equipos import _ids_entregados
+
     etiquetas = dict(Equipo.Tipo.choices)
     por_tipo = defaultdict(lambda: {"ok": 0, "reg": 0, "mal": 0, "sin": 0})
+    entregados = defaultdict(int)
+    por_revisar = defaultdict(int)
+    ids_entregados = _ids_entregados()
     for e in activos.select_related("radio"):
         por_tipo[e.tipo][_estado(e)] += 1
+        entregados[e.tipo] += e.pk in ids_entregados
+        por_revisar[e.tipo] += e.requiere_revision
     tipos = []
     for tipo, c in por_tipo.items():
         total = sum(c.values())
         w = _pcts(c, total)
         tipos.append({
             "tipo": tipo, "nombre": etiquetas.get(tipo, tipo), "total": total,
+            "entregados": entregados[tipo], "bodega": total - entregados[tipo],
+            "revision": por_revisar[tipo],
             "ok": c["ok"], "reg": c["reg"], "mal": c["mal"], "sin": c["sin"],
             "pct_ok": w["ok"], "w_ok": w["ok"], "w_reg": w["reg"], "w_mal": w["mal"], "w_sin": w["sin"],
         })
@@ -93,7 +102,7 @@ def _ubicar_sede(texto, por_sede):
     return por_sede.get(" ".join((texto or "").lower().split()))
 
 
-def _mapa():
+def _mapa(tipo_seleccionado=""):
     """Todos los equipos activos agrupados por sede, para el mapa del panel.
 
     - Radios: por el cliente y puesto de su entrega vigente (municipio del puesto).
@@ -109,6 +118,13 @@ def _mapa():
             "radio_id", "radio__estado_radio", "cliente_asignado", "puesto_asignado",
         )
     )
+    otros = Equipo.objects.filter(activo=True).exclude(tipo=Equipo.Tipo.RADIO)
+    radios = Radio.objects.filter(activo=True)
+    if tipo_seleccionado:
+        otros = otros.filter(tipo=tipo_seleccionado)
+        if tipo_seleccionado != Equipo.Tipo.RADIO:
+            filas = filas.none()
+            radios = radios.none()
     loc = Localizador(Puesto.objects.values_list("cliente__nombre", "sede", "nombre"))
 
     # sede -> {"u": ubicación, "tipos": {tipo: n}, "malos": n}
@@ -140,7 +156,6 @@ def _mapa():
         sumar(nombre, u, Equipo.Tipo.RADIO, estado == Radio.ESTADO_DANADO)
     sin["puestos"] = len(puestos_sin)
 
-    otros = Equipo.objects.filter(activo=True).exclude(tipo=Equipo.Tipo.RADIO)
     por_sede = {}
     if otros.exclude(ubicacion="").exists():
         for cliente, sede, nombre in Puesto.objects.exclude(sede="").values_list(
@@ -196,10 +211,9 @@ def _mapa():
                 "tipos": [],
             }]
 
-    radios = Radio.objects.filter(activo=True)
     sin_asignar = radios.count() - len(vistos)
     malos_radios_ubicados = AsignacionRadio.objects.filter(
-        estado=AsignacionRadio.Estado.ASIGNADO, radio__activo=True,
+        estado=AsignacionRadio.Estado.ASIGNADO, radio__in=radios,
         radio__estado_radio=Radio.ESTADO_DANADO,
     ).values("radio_id").distinct().count()
     malos_bodega = radios.filter(estado_radio=Radio.ESTADO_DANADO).count() - malos_radios_ubicados
@@ -212,10 +226,10 @@ def _mapa():
     }
 
 
-def _atencion(hoy):
+def _programaciones_dashboard(hoy, activos):
     """Lo que necesita acción: mantenimientos vencidos, próximos y equipos por revisar."""
     pendientes = MantenimientoProgramado.objects.filter(
-        estado=MantenimientoProgramado.Estado.PROGRAMADO, equipo__activo=True
+        estado=MantenimientoProgramado.Estado.PROGRAMADO, equipo__in=activos
     )
     proximos = []
     for m in pendientes.filter(fecha_programada__gte=hoy).select_related("equipo").order_by("fecha_programada")[:5]:
@@ -227,7 +241,9 @@ def _atencion(hoy):
         })
     return {
         "vencidos": pendientes.filter(fecha_programada__lt=hoy).count(),
-        "en_revision": Equipo.objects.filter(activo=True, requiere_revision=True).count(),
+        "programados_mes": pendientes.filter(
+            fecha_programada__year=hoy.year, fecha_programada__month=hoy.month,
+        ).count(),
         "proximos": proximos,
     }
 
@@ -249,7 +265,7 @@ def _mantenimiento_estados(activos):
     return conteo, por_tipo
 
 
-def _tendencia(hoy):
+def _tendencia(hoy, tipo_equipo=""):
     """Mantenimientos registrados por mes (últimos 12), preventivos y el resto."""
     inicio = date(hoy.year, hoy.month, 1)
     for _ in range(MESES_TENDENCIA - 1):
@@ -264,8 +280,10 @@ def _tendencia(hoy):
     otros = [0] * MESES_TENDENCIA
     consulta = MantenimientoEquipo.objects.filter(
         fecha_intervencion__date__gte=inicio
-    ).values_list("tipo", "fecha_intervencion")
-    for tipo, fecha in consulta:
+    )
+    if tipo_equipo:
+        consulta = consulta.filter(equipo__tipo=tipo_equipo)
+    for tipo, fecha in consulta.values_list("tipo", "fecha_intervencion"):
         d = _dia(fecha)
         i = indice.get((d.year, d.month))
         if i is None:
@@ -283,20 +301,16 @@ def _tendencia(hoy):
 
 def _entregados():
     """Equipos activos con una entrega vigente (radios a puestos y equipos a funcionarios)."""
-    radios = AsignacionRadio.objects.filter(
-        estado=AsignacionRadio.Estado.ASIGNADO, radio__activo=True
-    ).values("radio_id").distinct().count()
-    equipos = AsignacionEquipo.objects.filter(
-        estado=AsignacionEquipo.Estado.ASIGNADO, equipo__activo=True
-    ).values("equipo_id").distinct().count()
-    return radios + equipos
+    from .views_equipos import _ids_entregados
+
+    return len(_ids_entregados())
 
 
-def _antivirus(hoy):
+def _antivirus(hoy, activos):
     """Antivirus vencidos y por vencer en los próximos ``DIAS_ANTIVIRUS`` días."""
     limite = hoy + timedelta(days=DIAS_ANTIVIRUS)
     base = DetalleComputador.objects.filter(
-        equipo__activo=True, vencimiento_antivirus__isnull=False
+        equipo__in=activos, vencimiento_antivirus__isnull=False
     )
     return {
         "antivirus_vencidos": base.filter(vencimiento_antivirus__lt=hoy).count(),
@@ -306,14 +320,15 @@ def _antivirus(hoy):
     }
 
 
-def _politica(hoy):
+def _politica(hoy, tipo_equipo=""):
     """Conteo de computadores por estado de la verificación de política."""
     from . import politica
     from .views_equipos import _equipos_con_estado_politica
 
     conteo = defaultdict(int)
     for e in _equipos_con_estado_politica(hoy):
-        conteo[e.estado_politica] += 1
+        if not tipo_equipo or e.tipo == tipo_equipo:
+            conteo[e.estado_politica] += 1
     return {
         "politica_pendientes": conteo[politica.SIN_VERIFICAR] + conteo[politica.VENCIDA],
         "politica_incumple": conteo[politica.INCUMPLE],
@@ -380,27 +395,40 @@ def _actividad(limite=7):
     return items[:limite]
 
 
-def datos_inicio():
+def datos_inicio(tipo_equipo=""):
     """Todos los datos del tablero de inicio: indicadores, gráficos, mapa,
     equipos que requieren atención y actividad reciente.
     """
-    from .estado_mantenimiento import ESTADOS, PROXIMO, SIN_MANTENIMIENTO, VENCIDO, VIGENTE
+    from .estado_mantenimiento import ESTADOS, PROXIMO, SIN_MANTENIMIENTO, VENCIDO, VIGENTE, NO_REQUIERE
 
     hoy = timezone.localdate()
+    etiquetas = dict(Equipo.Tipo.choices)
+    tipo_equipo = tipo_equipo if tipo_equipo in etiquetas else ""
     activos = Equipo.objects.filter(activo=True)
-    tipos = _tipos(activos)
+    todos_los_tipos = _tipos(activos)
+    if tipo_equipo:
+        activos = activos.filter(tipo=tipo_equipo)
+    tipos = [t for t in todos_los_tipos if not tipo_equipo or t["tipo"] == tipo_equipo]
     total = sum(t["total"] for t in tipos)
     c = {k: sum(t[k] for t in tipos) for k in ("ok", "reg", "mal", "sin")}
     w = _pcts(c, total)
-    mapa = _mapa()
+    mapa = _mapa(tipo_equipo)
     mant, mant_por_tipo = _mantenimiento_estados(activos)
-    entregados = _entregados()
+    entregados = sum(t["entregados"] for t in tipos)
     return {
         "hoy": hoy,
+        "hasta_atrasadas": hoy - timedelta(days=1),
+        "tipos_dashboard": todos_los_tipos,
+        "tipo_dashboard": tipo_equipo,
+        "nombre_tipo_dashboard": etiquetas.get(tipo_equipo, ""),
+        "total_general": sum(t["total"] for t in todos_los_tipos),
+        "mostrar_seguridad": tipo_equipo in ("", Equipo.Tipo.COMPUTADOR, Equipo.Tipo.TABLETA),
+        "mostrar_radios": tipo_equipo in ("", Equipo.Tipo.RADIO),
         "mant_vencidos": mant[VENCIDO],
         "mant_sin": mant[SIN_MANTENIMIENTO],
         "mant_proximos": mant[PROXIMO],
         "mant_vigentes": mant[VIGENTE],
+        "mant_no_requiere": mant[NO_REQUIERE],
         "mant_estados": [
             {"estado": estado, "nombre": nombre, "total": mant[estado]}
             for estado, nombre in ESTADOS
@@ -415,12 +443,13 @@ def datos_inicio():
             }
             for tipo in tipos
         ],
-        "pct_al_dia": _pct(mant[VIGENTE] + mant[PROXIMO], total),
+        "pct_al_dia": _pct(mant[VIGENTE] + mant[PROXIMO] + mant[NO_REQUIERE], total),
         "entregados": entregados,
-        "en_bodega": max(total - entregados, 0),
+        "en_bodega": total - entregados,
+        "en_revision": sum(t["revision"] for t in tipos),
         "actividad": _actividad(),
-        **_antivirus(hoy),
-        **_politica(hoy),
+        **_antivirus(hoy, activos),
+        **_politica(hoy, tipo_equipo),
         "total": total,
         "n_ok": c["ok"], "n_reg": c["reg"], "n_mal": c["mal"], "n_sin": c["sin"],
         "w_ok": w["ok"], "w_reg": w["reg"], "w_mal": w["mal"], "w_sin": w["sin"],
@@ -428,19 +457,15 @@ def datos_inicio():
         "tipos": tipos,
         "radios_danados": Radio.objects.filter(activo=True, estado_radio=Radio.ESTADO_DANADO).count(),
         "bodega": mapa["bodega"]["total"],
-        "programados_mes": MantenimientoProgramado.objects.filter(
-            estado=MantenimientoProgramado.Estado.PROGRAMADO,
-            fecha_programada__year=hoy.year, fecha_programada__month=hoy.month,
-        ).count(),
-        **_atencion(hoy),
+        **_programaciones_dashboard(hoy, activos),
         "grafico": {
             "mapa": mapa,
-            "tendencia": _tendencia(hoy),
+            "tendencia": _tendencia(hoy, tipo_equipo),
             "tipos": [
                 {"tipo": t["tipo"], "nombre": t["nombre"], "ok": t["ok"],
                  "reg": t["reg"], "mal": t["mal"], "sin": t["sin"]}
                 for t in tipos
             ],
-            "mantenimiento": [mant[VENCIDO], mant[SIN_MANTENIMIENTO], mant[PROXIMO], mant[VIGENTE]],
+            "mantenimiento": [mant[VENCIDO], mant[SIN_MANTENIMIENTO], mant[PROXIMO], mant[VIGENTE], mant[NO_REQUIERE]],
         },
     }

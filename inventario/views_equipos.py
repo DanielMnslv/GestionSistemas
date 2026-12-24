@@ -21,7 +21,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from .estados import tono_estado
 from .estado_mantenimiento import (
-    ESTADOS, PROXIMO, VENCIDO, VIGENTE, equipos_con_estado,
+    ESTADOS, PROXIMO, VENCIDO, VIGENTE, NO_REQUIERE, equipos_con_estado,
     hoy_colombia,
 )
 from .forms import (
@@ -1801,7 +1801,7 @@ def panel_mantenimientos(request):
         total = sum(conteos.values())
         if not total:
             return 0
-        return round(100 * (conteos[VIGENTE] + conteos[PROXIMO]) / total)
+        return round(100 * (conteos[VIGENTE] + conteos[PROXIMO] + conteos[NO_REQUIERE]) / total)
 
     # Primero los tipos con más equipos vencidos; la barra muestra la proporción.
     filas = [
@@ -2496,7 +2496,7 @@ def _ids_entregados():
         estado=AsignacionEquipo.Estado.ASIGNADO, equipo__activo=True
     ).values_list("equipo_id", flat=True))
     ids.update(AsignacionRadio.objects.filter(
-        estado=AsignacionRadio.Estado.ASIGNADO, radio__activo=True
+        estado=AsignacionRadio.Estado.ASIGNADO, radio__equipo__activo=True
     ).values_list("radio__equipo_id", flat=True))
     return ids
 

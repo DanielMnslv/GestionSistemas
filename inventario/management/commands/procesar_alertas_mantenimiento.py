@@ -172,6 +172,10 @@ class Command(BaseCommand):
             .order_by("tipo", "placa")
         )
 
+        from inventario.estado_mantenimiento import exencion_por_compra
+        from inventario.proteccion_garantia import fecha_compra_equipo
+
+        equipos_exentos = 0
         vencen_hoy = 0
         sin_historial = 0
         ya_enviadas = 0
@@ -184,6 +188,13 @@ class Command(BaseCommand):
         self.stdout.write("-" * 75)
 
         for equipo in equipos:
+            if (
+                equipo.tipo == Equipo.Tipo.TABLETA
+                or exencion_por_compra(fecha_compra_equipo(equipo), hoy)
+            ):
+                equipos_exentos += 1
+                continue
+
             ultima = MantenimientoEquipo.objects.filter(
                 equipo=equipo
             ).order_by("-fecha_intervencion", "-id").first()
@@ -407,6 +418,7 @@ class Command(BaseCommand):
 
         self.stdout.write("-" * 75)
         self.stdout.write(f"Equipos revisados: {equipos.count()}")
+        self.stdout.write(f"Equipos exentos de mantenimiento: {equipos_exentos}")
         self.stdout.write(f"Sin historial: {sin_historial}")
         self.stdout.write(f"Vencen hoy: {vencen_hoy}")
 

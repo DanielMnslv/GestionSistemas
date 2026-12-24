@@ -173,6 +173,14 @@ def _choices(catalogo):
     return salida + [OTROS]
 
 
+
+# JANO: actividades externas sin desmontaje
+for tipo_equipo, opciones in PREVENTIVAS.items():
+    opciones.append((
+        "limpieza_externa_" + tipo_equipo.lower(),
+        "Limpieza exclusivamente externa, sin desmontaje",
+    ))
+
 CHOICES_PREVENTIVAS = _choices(PREVENTIVAS)
 CHOICES_CORRECTIVAS = _choices(CORRECTIVAS)
 TEXTOS = dict(CHOICES_PREVENTIVAS + CHOICES_CORRECTIVAS)

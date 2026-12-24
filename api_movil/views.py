@@ -170,6 +170,8 @@ class DashboardMovilView(APIView):
             "sin_mantenimiento": datos["mant_sin"],
             "mantenimiento_proximo": datos["mant_proximos"],
             "mantenimiento_vigente": datos["mant_vigentes"],
+            "mantenimiento_no_requiere": datos["mant_no_requiere"],
+            "mantenimiento_cumplimiento": datos["pct_al_dia"],
             "por_revisar": datos["en_revision"],
             "politica_pendiente": datos["politica_pendientes"],
             "antivirus_vencidos": datos["antivirus_vencidos"],
@@ -517,6 +519,17 @@ class SyncMovilView(APIView):
             funcionario = Funcionario.objects.filter(pk=funcionario_id, activo=True).first()
             if not funcionario:
                 raise ValueError("El funcionario responsable no es válido.")
+        # JANO: proteger equipos nuevos en sincronizacion movil
+        from inventario.proteccion_garantia import validar_preventivo_garantia
+        from inventario.estado_mantenimiento import fecha_local
+
+        validar_preventivo_garantia(
+            equipo,
+            fecha_local(fecha),
+            tipo,
+            preventivas,
+        )
+
         MantenimientoEquipo.objects.create(
             equipo=equipo, fecha_intervencion=fecha,
             tipo=d["tipo"], tecnico_responsable=tecnico,

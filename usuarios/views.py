@@ -99,7 +99,7 @@ def inicio(request):
     if solo_talento(request.user):
         return redirect("inventario:personas_lista")
 
-    return render(request, "usuarios/inicio.html", datos_inicio())
+    return render(request, "usuarios/inicio.html", datos_inicio(request.GET.get("tipo", "")))
 
 
 @login_required

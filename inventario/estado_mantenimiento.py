@@ -20,6 +20,9 @@ VENCIDO = "VENCIDO"
 PROXIMO = "PROXIMO"
 VIGENTE = "VIGENTE"
 SIN_MANTENIMIENTO = "SIN_MANTENIMIENTO"
+NO_REQUIERE = "NO_REQUIERE"
+
+ESTADOS_CUMPLIMIENTO = {VIGENTE, PROXIMO, NO_REQUIERE}
 
 # Del más urgente al menos urgente: es el orden de las columnas del resumen y de la lista. "Sin mantenimiento" va justo después de
 # "Vencido" porque tampoco cuenta como "al día".
@@ -28,6 +31,7 @@ ESTADOS = [
     (SIN_MANTENIMIENTO, "Sin mantenimiento"),
     (PROXIMO, f"Vence en {DIAS_PROXIMO} días"),
     (VIGENTE, "Vigente"),
+    (NO_REQUIERE, "No requiere mantenimiento"),
 ]
 
 
@@ -51,8 +55,28 @@ def hoy_colombia():
     return fecha_local(timezone.now())
 
 
-def estado(ultima, hoy):
+def sumar_un_anio(fecha):
+    """Primer aniversario de la compra."""
+    anio = fecha.year + 1
+    dia = min(fecha.day, monthrange(anio, fecha.month)[1])
+    return date(anio, fecha.month, dia)
+
+
+def exencion_por_compra(fecha_compra, hoy):
+    """Fecha de fin de exencion si el equipo tiene menos de un anio."""
+    if not fecha_compra or fecha_compra > hoy:
+        return None
+
+    aniversario = sumar_un_anio(fecha_compra)
+    return aniversario if hoy < aniversario else None
+
+
+def estado(ultima, hoy, fecha_compra=None):
     """(estado, próximo vencimiento) a partir de la última intervención."""
+    fin_exencion = exencion_por_compra(fecha_compra, hoy)
+    if fin_exencion:
+        return NO_REQUIERE, fin_exencion
+
     if ultima is None:
         return SIN_MANTENIMIENTO, None
     proximo = sumar_seis_meses(fecha_local(ultima))
@@ -99,7 +123,7 @@ def equipos_con_estado(equipos, hoy=None):
     - ultimo_mantenimiento: momento de la última intervención (o None).
     - ultimo_fecha: esa misma fecha en hora de Colombia, la que se muestra.
     - proximo_mantenimiento: fecha en que vence el siguiente (o None).
-    - estado_mantenimiento: VENCIDO, PROXIMO, VIGENTE o SIN_MANTENIMIENTO.
+    - estado_mantenimiento: VENCIDO, PROXIMO, VIGENTE, SIN_MANTENIMIENTO o NO_REQUIERE.
     - dias_para_vencer / plazo_texto: días que faltan (negativo = atrasado)
       y su descripción.
     - proximo_programado: fecha de la visita ya programada (o None) y
@@ -119,9 +143,17 @@ def equipos_con_estado(equipos, hoy=None):
         ),
     )
     for equipo in consulta:
-        equipo.estado_mantenimiento, equipo.proximo_mantenimiento = estado(
-            equipo.ultimo_mantenimiento, hoy
-        )
+        if equipo.tipo == "TABLETA":
+            equipo.estado_mantenimiento = NO_REQUIERE
+            equipo.proximo_mantenimiento = None
+        else:
+            radio = getattr(equipo, "radio", None)
+            fecha_compra = equipo.fecha_compra or (
+                radio.fecha_compra if radio else None
+            )
+            equipo.estado_mantenimiento, equipo.proximo_mantenimiento = estado(
+                equipo.ultimo_mantenimiento, hoy, fecha_compra
+            )
         equipo.ultimo_fecha = (
             fecha_local(equipo.ultimo_mantenimiento)
             if equipo.ultimo_mantenimiento else None
@@ -130,7 +162,17 @@ def equipos_con_estado(equipos, hoy=None):
             equipo.dias_para_vencer = (equipo.proximo_mantenimiento - hoy).days
         else:
             equipo.dias_para_vencer = None
-        equipo.plazo_texto = describir_plazo(equipo.dias_para_vencer)
+        if equipo.tipo == "TABLETA":
+            equipo.plazo_texto = (
+                "Exento permanentemente por tipo de equipo"
+            )
+        elif equipo.estado_mantenimiento == NO_REQUIERE:
+            equipo.plazo_texto = (
+                "Equipo nuevo. Exento hasta "
+                + equipo.proximo_mantenimiento.strftime("%d/%m/%Y")
+            )
+        else:
+            equipo.plazo_texto = describir_plazo(equipo.dias_para_vencer)
         equipo.programado_atrasado = bool(
             equipo.proximo_programado and equipo.proximo_programado < hoy
         )

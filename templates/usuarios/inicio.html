@@ -22,6 +22,14 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
     <span class="jx-hello-date"><svg class="jx-i"><use href="#i-calendar"/></svg>{{ fecha_hoy|capfirst }}</span>
 </div>
 
+<nav class="jx-dashboard-tipos" aria-label="Tipo de equipo del dashboard">
+    <a href="{% url 'inicio' %}"{% if not tipo_dashboard %} aria-current="page"{% endif %}>Todos <span>{{ total_general }}</span></a>
+    {% for tipo in tipos_dashboard %}
+    <a href="?tipo={{ tipo.tipo|urlencode }}"{% if tipo_dashboard == tipo.tipo %} aria-current="page"{% endif %}>{{ tipo.nombre }} <span>{{ tipo.total }}</span></a>
+    {% endfor %}
+</nav>
+{% if nombre_tipo_dashboard %}<h2 class="jx-dashboard-alcance">{{ nombre_tipo_dashboard }} · {{ total }} equipo{{ total|pluralize }} activo{{ total|pluralize }}</h2>{% endif %}
+
 <section class="jx-card" aria-labelledby="t-acciones">
     <div class="jx-card-head"><h2 id="t-acciones">Accesos rápidos</h2></div>
     <div class="jx-quick">
@@ -35,58 +43,96 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
 </section>
 
 <div class="jx-kpis" style="margin-top:18px">
-    <a class="jx-kpi" href="{{ u_equipos }}">
+    <a class="jx-kpi" href="{{ u_equipos }}?tipo={{ tipo_dashboard|urlencode }}">
         <div class="jx-kpi-top"><span class="jx-kpi-label">Equipos activos</span><span class="jx-kpi-ico soft-primary"><svg class="jx-i"><use href="#i-box"/></svg></span></div>
         <span class="jx-kpi-value">{{ total }}</span>
         <span class="jx-kpi-foot">{{ tipos|length }} tipo{{ tipos|length|pluralize }} de equipo</span>
         <svg class="jx-i jx-kpi-arrow"><use href="#i-arrow"/></svg>
     </a>
-    <a class="jx-kpi" href="{{ u_equipos }}?estado_operativo=OPERATIVO">
+    <a class="jx-kpi" href="{{ u_equipos }}?tipo={{ tipo_dashboard|urlencode }}&amp;estado_operativo=OPERATIVO">
         <div class="jx-kpi-top"><span class="jx-kpi-label">Operativos</span><span class="jx-kpi-ico soft-ok"><svg class="jx-i"><use href="#i-check"/></svg></span></div>
         <span class="jx-kpi-value">{{ n_ok }}</span>
         <div class="jx-kpi-bar" aria-hidden="true"><i style="width:{{ pct_ok }}%"></i></div>
         <span class="jx-kpi-foot">{{ pct_ok }}% del inventario · {{ n_sin }} sin estado</span>
         <svg class="jx-i jx-kpi-arrow"><use href="#i-arrow"/></svg>
     </a>
-    <a class="jx-kpi" href="{{ u_equipos }}?disponibilidad=entregado">
+    <a class="jx-kpi" href="{{ u_equipos }}?tipo={{ tipo_dashboard|urlencode }}&amp;disponibilidad=entregado">
         <div class="jx-kpi-top"><span class="jx-kpi-label">Entregados</span><span class="jx-kpi-ico soft-info"><svg class="jx-i"><use href="#i-handoff"/></svg></span></div>
         <span class="jx-kpi-value">{{ entregados }}</span>
         <span class="jx-kpi-foot">A puestos y funcionarios</span>
         <svg class="jx-i jx-kpi-arrow"><use href="#i-arrow"/></svg>
     </a>
-    <a class="jx-kpi" href="{{ u_equipos }}?disponibilidad=en_inventario">
+    <a class="jx-kpi" href="{{ u_equipos }}?tipo={{ tipo_dashboard|urlencode }}&amp;disponibilidad=en_inventario">
         <div class="jx-kpi-top"><span class="jx-kpi-label">En bodega</span><span class="jx-kpi-ico soft-lime"><svg class="jx-i"><use href="#i-warehouse"/></svg></span></div>
         <span class="jx-kpi-value">{{ en_bodega }}</span>
-        <span class="jx-kpi-foot">Sin entrega vigente · {{ bodega }} radio{{ bodega|pluralize }}</span>
+        <span class="jx-kpi-foot">Sin entrega vigente</span>
         <svg class="jx-i jx-kpi-arrow"><use href="#i-arrow"/></svg>
     </a>
 </div>
 <div class="jx-kpis">
-    <a class="jx-kpi" href="{{ u_mant }}?vista=equipos&amp;estado=VENCIDO">
+    <a class="jx-kpi" href="{{ u_mant }}?vista=equipos&amp;tipo={{ tipo_dashboard|urlencode }}&amp;estado=VENCIDO">
         <div class="jx-kpi-top"><span class="jx-kpi-label">Mantenimientos vencidos</span><span class="jx-kpi-ico soft-bad"><svg class="jx-i"><use href="#i-alert"/></svg></span></div>
         <span class="jx-kpi-value">{{ mant_vencidos }}</span>
         <span class="jx-kpi-foot">Última intervención hace más de seis meses</span>
         <svg class="jx-i jx-kpi-arrow"><use href="#i-arrow"/></svg>
     </a>
-    <a class="jx-kpi" href="{{ u_mant }}?vista=equipos&amp;estado=SIN_MANTENIMIENTO">
+    <a class="jx-kpi" href="{{ u_mant }}?vista=equipos&amp;tipo={{ tipo_dashboard|urlencode }}&amp;estado=SIN_MANTENIMIENTO">
         <div class="jx-kpi-top"><span class="jx-kpi-label">Sin mantenimiento</span><span class="jx-kpi-ico soft-warn"><svg class="jx-i"><use href="#i-clock"/></svg></span></div>
         <span class="jx-kpi-value">{{ mant_sin }}</span>
-        <span class="jx-kpi-foot">Nunca han tenido una intervención</span>
+        <span class="jx-kpi-foot">Sin intervención registrada</span>
         <svg class="jx-i jx-kpi-arrow"><use href="#i-arrow"/></svg>
     </a>
-    <a class="jx-kpi" href="{{ u_equipos }}?revision=si">
+    <a class="jx-kpi" href="{{ u_equipos }}?tipo={{ tipo_dashboard|urlencode }}&amp;revision=si">
         <div class="jx-kpi-top"><span class="jx-kpi-label">Por revisar</span><span class="jx-kpi-ico soft-warn"><svg class="jx-i"><use href="#i-flag"/></svg></span></div>
         <span class="jx-kpi-value">{{ en_revision }}</span>
         <span class="jx-kpi-foot">Marcados para revisión física</span>
         <svg class="jx-i jx-kpi-arrow"><use href="#i-arrow"/></svg>
     </a>
-    <a class="jx-kpi" href="{% url 'inventario:politica_lista' %}?estado=SIN_VERIFICAR">
+    {% if mostrar_seguridad %}
+    <a class="jx-kpi" href="{% url 'inventario:politica_lista' %}?tipo={{ tipo_dashboard|urlencode }}">
         <div class="jx-kpi-top"><span class="jx-kpi-label">Política pendiente</span><span class="jx-kpi-ico soft-primary"><svg class="jx-i"><use href="#i-shield"/></svg></span></div>
         <span class="jx-kpi-value">{{ politica_pendientes }}</span>
-        <span class="jx-kpi-foot">Computadores sin verificación vigente</span>
+        <span class="jx-kpi-foot">Equipos sin verificación vigente</span>
         <svg class="jx-i jx-kpi-arrow"><use href="#i-arrow"/></svg>
     </a>
+    {% endif %}
 </div>
+
+{% if not tipo_dashboard %}
+<section class="jx-card jx-card-flush jx-mant-desglose" aria-labelledby="t-tipos">
+    <div class="jx-card-head"><h2 id="t-tipos">Inventario por tipo de equipo</h2></div>
+    {% if tipos %}
+    <div class="jx-table-wrap" tabindex="0" role="region" aria-labelledby="t-tipos">
+        <table class="jx-table">
+            <thead><tr>
+                <th scope="col">Tipo de equipo</th><th scope="col" class="num">Activos</th>
+                <th scope="col" class="num">Operativos</th><th scope="col" class="num">Regulares</th>
+                <th scope="col" class="num">No operativos</th><th scope="col" class="num">Sin estado</th>
+                <th scope="col" class="num">Entregados</th><th scope="col" class="num">En bodega</th>
+                <th scope="col" class="num">Por revisar</th>
+            </tr></thead>
+            <tbody>
+                {% for t in tipos %}
+                <tr>
+                    <th scope="row"><a href="?tipo={{ t.tipo|urlencode }}">{{ t.nombre }}</a></th>
+                    <td class="num"><a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}">{{ t.total }}</a></td>
+                    <td class="num">{% if t.ok %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;estado_operativo=OPERATIVO">{{ t.ok }}</a>{% else %}0{% endif %}</td>
+                    <td class="num">{{ t.reg }}</td>
+                    <td class="num">{% if t.mal %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;estado_operativo=NO_OPERATIVO">{{ t.mal }}</a>{% else %}0{% endif %}</td>
+                    <td class="num">{{ t.sin }}</td>
+                    <td class="num">{% if t.entregados %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;disponibilidad=entregado">{{ t.entregados }}</a>{% else %}0{% endif %}</td>
+                    <td class="num">{% if t.bodega %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;disponibilidad=en_inventario">{{ t.bodega }}</a>{% else %}0{% endif %}</td>
+                    <td class="num">{% if t.revision %}<a href="{{ u_equipos }}?tipo={{ t.tipo|urlencode }}&amp;revision=si">{{ t.revision }}</a>{% else %}0{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="jx-empty"><p>No hay equipos activos.</p></div>
+    {% endif %}
+</section>
+{% endif %}
 
 <section class="jx-card jx-card-flush jx-mant-desglose" aria-labelledby="t-mant-desglose">
     <div class="jx-card-head">
@@ -129,12 +175,12 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
                     {% for columna in mant_estados %}
                     <td class="num">
                         {% if columna.total %}
-                        <a class="jx-mant-cifra" href="{{ u_mant }}?vista=equipos&amp;estado={{ columna.estado|urlencode }}"
-                           aria-label="{{ columna.total }} · {{ columna.nombre }} · todos los tipos">{{ columna.total }}</a>
+                        <a class="jx-mant-cifra" href="{{ u_mant }}?vista=equipos&amp;tipo={{ tipo_dashboard|urlencode }}&amp;estado={{ columna.estado|urlencode }}"
+                           aria-label="{{ columna.total }} · {{ columna.nombre }} · {{ nombre_tipo_dashboard|default:'todos los tipos' }}">{{ columna.total }}</a>
                         {% else %}<span class="jx-mant-cero">0</span>{% endif %}
                     </td>
                     {% endfor %}
-                    <td class="num"><a class="jx-mant-cifra" href="{{ u_mant }}?vista=equipos"
+                    <td class="num"><a class="jx-mant-cifra" href="{{ u_mant }}?vista=equipos&amp;tipo={{ tipo_dashboard|urlencode }}"
                                        aria-label="{{ total }} equipos activos">{{ total }}</a></td>
                 </tr>
             </tfoot>
@@ -149,7 +195,7 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
     <section class="jx-card" aria-labelledby="t-tendencia">
         <div class="jx-card-head">
             <div><h2 id="t-tendencia">Mantenimientos realizados</h2><p>Intervenciones registradas por mes, últimos 12 meses</p></div>
-            <a class="jx-card-link" href="{% url 'inventario:mantenimientos_lista' %}">Ver intervenciones</a>
+            <a class="jx-card-link" href="{% url 'inventario:mantenimientos_lista' %}?tipo_equipo={{ tipo_dashboard|urlencode }}">Ver intervenciones</a>
         </div>
         <div class="jx-card-body"><div class="jx-chart"><canvas id="g-tendencia" aria-label="Mantenimientos por mes" role="img"></canvas></div></div>
     </section>
@@ -161,45 +207,28 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
             <div class="jx-donut"><canvas id="g-semaforo" aria-label="Equipos por estado de mantenimiento" role="img"></canvas>
                 <div class="jx-donut-center"><b>{{ pct_al_dia }}%</b><small>al día</small></div></div>
             <ul class="jx-donut-legend" style="margin-top:12px">
-                <li><a href="{{ u_mant }}?vista=equipos&amp;estado=VENCIDO"><i class="c-bad"></i><span>Vencido</span><b>{{ mant_vencidos }}</b></a></li>
-                <li><a href="{{ u_mant }}?vista=equipos&amp;estado=SIN_MANTENIMIENTO"><i class="c-none"></i><span>Sin mantenimiento</span><b>{{ mant_sin }}</b></a></li>
-                <li><a href="{{ u_mant }}?vista=equipos&amp;estado=PROXIMO"><i class="c-warn"></i><span>Vence en 30 días</span><b>{{ mant_proximos }}</b></a></li>
-                <li><a href="{{ u_mant }}?vista=equipos&amp;estado=VIGENTE"><i class="c-ok"></i><span>Vigente</span><b>{{ mant_vigentes }}</b></a></li>
+                <li><a href="{{ u_mant }}?vista=equipos&amp;tipo={{ tipo_dashboard|urlencode }}&amp;estado=VENCIDO"><i class="c-bad"></i><span>Vencido</span><b>{{ mant_vencidos }}</b></a></li>
+                <li><a href="{{ u_mant }}?vista=equipos&amp;tipo={{ tipo_dashboard|urlencode }}&amp;estado=SIN_MANTENIMIENTO"><i class="c-none"></i><span>Sin mantenimiento</span><b>{{ mant_sin }}</b></a></li>
+                <li><a href="{{ u_mant }}?vista=equipos&amp;tipo={{ tipo_dashboard|urlencode }}&amp;estado=PROXIMO"><i class="c-warn"></i><span>Vence en 30 días</span><b>{{ mant_proximos }}</b></a></li>
+                <li><a href="{{ u_mant }}?vista=equipos&amp;tipo={{ tipo_dashboard|urlencode }}&amp;estado=VIGENTE"><i class="c-ok"></i><span>Vigente</span><b>{{ mant_vigentes }}</b></a></li>
+                <li><a href="{{ u_mant }}?vista=equipos&amp;tipo={{ tipo_dashboard|urlencode }}&amp;estado=NO_REQUIERE"><i class="c-exento"></i><span>No requiere mantenimiento</span><b>{{ mant_no_requiere }}</b></a></li>
             </ul>
         </div>
     </section>
 </div>
 
 <div class="jx-grid jx-grid-2">
-    <section class="jx-card" aria-labelledby="t-tipos">
-        <div class="jx-card-head">
-            <div><h2 id="t-tipos">Equipos por tipo</h2><p>Toque un tipo para ver su lista</p></div>
-            <ul class="jx-legend" aria-hidden="true"><li><i class="c-ok"></i>Operativo</li><li><i class="c-warn"></i>Regular</li><li><i class="c-bad"></i>Con falla</li><li><i class="c-none"></i>Sin estado</li></ul>
-        </div>
-        <div class="jx-card-body jx-types">
-            {% for t in tipos %}
-            <a class="jx-type" href="{{ u_equipos }}?tipo={{ t.tipo }}" title="{{ t.ok }} operativos, {{ t.reg }} regulares, {{ t.mal }} con falla, {{ t.sin }} sin estado">
-                <span class="jx-type-name">{{ t.nombre }}<em>{{ t.total }}</em></span>
-                <span class="jx-bar"><i class="c-ok" style="width:{{ t.w_ok }}%"></i><i class="c-warn" style="width:{{ t.w_reg }}%"></i><i class="c-bad" style="width:{{ t.w_mal }}%"></i><i class="c-none" style="width:{{ t.w_sin }}%"></i></span>
-                <span class="jx-type-pct">{{ t.pct_ok }}%</span>
-            </a>
-            {% empty %}
-            <div class="jx-empty"><svg class="jx-i"><use href="#i-box"/></svg><p>Todavía no hay equipos registrados.</p></div>
-            {% endfor %}
-        </div>
-    </section>
-
     <section class="jx-card" aria-labelledby="t-atencion">
         <div class="jx-card-head">
             <div><h2 id="t-atencion">Requiere atención</h2><p>Lo que hay que resolver primero</p></div>
-            <a class="jx-card-link" href="{% url 'inventario:mantenimientos_programados_lista' %}">Programación</a>
+            <a class="jx-card-link" href="{% url 'inventario:mantenimientos_programados_lista' %}?tipo_equipo={{ tipo_dashboard|urlencode }}">Programación</a>
         </div>
         <div class="jx-card-body" style="padding-top:8px">
             <ul class="jx-list">
-                <li><a href="{% url 'inventario:informe_detalle' 'antivirus_vencimientos' %}"><span class="jx-list-ico jx-kpi-ico soft-bad"><svg class="jx-i"><use href="#i-virus"/></svg></span><span class="jx-list-txt"><b>Antivirus vencidos</b><small>{{ antivirus_por_vencer }} más vencen en los próximos 30 días</small></span><span class="jx-list-num{% if antivirus_vencidos %} is-bad{% endif %}">{{ antivirus_vencidos }}</span></a></li>
-                <li><a href="{% url 'inventario:mantenimientos_programados_lista' %}"><span class="jx-list-ico jx-kpi-ico soft-warn"><svg class="jx-i"><use href="#i-calendar"/></svg></span><span class="jx-list-txt"><b>Visitas programadas atrasadas</b><small>{{ programados_mes }} programada{{ programados_mes|pluralize }} para este mes</small></span><span class="jx-list-num{% if vencidos %} is-warn{% endif %}">{{ vencidos }}</span></a></li>
-                <li><a href="{{ u_equipos }}?tipo=RADIO"><span class="jx-list-ico jx-kpi-ico soft-bad"><svg class="jx-i"><use href="#i-radio"/></svg></span><span class="jx-list-txt"><b>Radios dañados</b><small>Activos con estado dañado</small></span><span class="jx-list-num{% if radios_danados %} is-bad{% endif %}">{{ radios_danados }}</span></a></li>
-                <li><a href="{% url 'inventario:politica_lista' %}?estado=INCUMPLE"><span class="jx-list-ico jx-kpi-ico soft-warn"><svg class="jx-i"><use href="#i-shield"/></svg></span><span class="jx-list-txt"><b>Política con incumplimientos</b><small>Última verificación con puntos sin cumplir</small></span><span class="jx-list-num{% if politica_incumple %} is-warn{% endif %}">{{ politica_incumple }}</span></a></li>
+                {% if mostrar_seguridad %}<li><a href="{% url 'inventario:informe_detalle' 'antivirus_vencimientos' %}?tipo={{ tipo_dashboard|urlencode }}&amp;estado=VENCIDO"><span class="jx-list-ico jx-kpi-ico soft-bad"><svg class="jx-i"><use href="#i-virus"/></svg></span><span class="jx-list-txt"><b>Antivirus vencidos</b><small>{{ antivirus_por_vencer }} más vencen en los próximos 30 días</small></span><span class="jx-list-num{% if antivirus_vencidos %} is-bad{% endif %}">{{ antivirus_vencidos }}</span></a></li>{% endif %}
+                <li><a href="{% url 'inventario:mantenimientos_programados_lista' %}?tipo_equipo={{ tipo_dashboard|urlencode }}&amp;fecha_hasta={{ hasta_atrasadas|date:'Y-m-d' }}"><span class="jx-list-ico jx-kpi-ico soft-warn"><svg class="jx-i"><use href="#i-calendar"/></svg></span><span class="jx-list-txt"><b>Visitas programadas atrasadas</b><small>{{ programados_mes }} programada{{ programados_mes|pluralize }} para este mes</small></span><span class="jx-list-num{% if vencidos %} is-warn{% endif %}">{{ vencidos }}</span></a></li>
+                {% if mostrar_radios %}<li><a href="{{ u_equipos }}?tipo=RADIO&amp;col_estado=Da%C3%B1ado"><span class="jx-list-ico jx-kpi-ico soft-bad"><svg class="jx-i"><use href="#i-radio"/></svg></span><span class="jx-list-txt"><b>Radios dañados</b><small>Activos con estado dañado</small></span><span class="jx-list-num{% if radios_danados %} is-bad{% endif %}">{{ radios_danados }}</span></a></li>{% endif %}
+                {% if mostrar_seguridad %}<li><a href="{% url 'inventario:politica_lista' %}?tipo={{ tipo_dashboard|urlencode }}&amp;estado=INCUMPLE"><span class="jx-list-ico jx-kpi-ico soft-warn"><svg class="jx-i"><use href="#i-shield"/></svg></span><span class="jx-list-txt"><b>Política con incumplimientos</b><small>Última verificación con puntos sin cumplir</small></span><span class="jx-list-num{% if politica_incumple %} is-warn{% endif %}">{{ politica_incumple }}</span></a></li>{% endif %}
             </ul>
             <h3 style="margin:18px 0 6px;font-size:13px;color:var(--jx-muted);text-transform:uppercase;letter-spacing:.08em">Próximas visitas</h3>
             <ul class="jx-list">
@@ -211,22 +240,8 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
             </ul>
         </div>
     </section>
-</div>
-
-<div class="jx-grid jx-grid-3-1">
-    <section class="jx-card" aria-labelledby="t-mapa">
-        <div class="jx-card-head">
-            <div><h2 id="t-mapa">Dónde están los equipos</h2><p>Todos los equipos por sede: los radios según su puesto y los demás según la sede registrada</p></div>
-        </div>
-        <div class="jx-card-body">
-            <div class="jx-grid jx-grid-3-1" style="gap:16px">
-                <div><div id="pn-map" class="jx-map" role="region" aria-label="Mapa con la ubicación de los equipos por sede"></div><p class="jx-map-note" id="pn-mp"></p></div>
-                <ol class="jx-places" id="pn-lugares" aria-label="Lugares con más equipos"></ol>
-            </div>
-        </div>
-    </section>
     <section class="jx-card" aria-labelledby="t-actividad">
-        <div class="jx-card-head"><div><h2 id="t-actividad">Actividad reciente</h2><p>Quién hizo qué en la plataforma</p></div>{% if permisos.auditoria %}<a class="jx-btn jx-btn-sm" href="{% url 'inventario:auditoria' %}">Ver auditoría</a>{% endif %}</div>
+        <div class="jx-card-head"><div><h2 id="t-actividad">Actividad general reciente</h2><p>Quién hizo qué en la plataforma</p></div>{% if permisos.auditoria %}<a class="jx-btn jx-btn-sm" href="{% url 'inventario:auditoria' %}">Ver auditoría</a>{% endif %}</div>
         <div class="jx-card-body" style="padding-top:8px">
             <ul class="jx-list">
                 {% for a in actividad %}
@@ -240,6 +255,21 @@ Vista inicio (usuarios/views.py) con los datos de inventario/panel.py. Talento h
             </ul>
         </div>
     </section>
+</div>
+
+<div class="jx-grid">
+    <section class="jx-card" aria-labelledby="t-mapa">
+        <div class="jx-card-head">
+            <div><h2 id="t-mapa">Dónde están los equipos</h2><p>Ubicación por sede de los equipos seleccionados</p></div>
+        </div>
+        <div class="jx-card-body">
+            <div class="jx-grid jx-grid-3-1" style="gap:16px">
+                <div><div id="pn-map" class="jx-map" role="region" aria-label="Mapa con la ubicación de los equipos por sede"></div><p class="jx-map-note" id="pn-mp"></p></div>
+                <ol class="jx-places" id="pn-lugares" aria-label="Lugares con más equipos"></ol>
+            </div>
+        </div>
+    </section>
+
 </div>
 
 {{ grafico|json_script:"pn-datos" }}

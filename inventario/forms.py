@@ -379,6 +379,29 @@ class MantenimientoEquipoForm(MantenimientoPorTipoMixin, forms.ModelForm):
             if "otros" in (cleaned.get("actividades_preventivas") or []) and not cleaned.get("actividad_preventiva_otros"):
                 self.add_error("actividad_preventiva_otros", "Describa las otras actividades realizadas.")
 
+        # JANO: validar garantia en intervenciones
+        from .proteccion_garantia import validar_preventivo_garantia
+        from .estado_mantenimiento import fecha_local
+
+        equipo = cleaned.get("equipo")
+        fecha = cleaned.get("fecha_intervencion")
+        actividades = cleaned.get("actividades_preventivas") or []
+
+        cambio_intervencion = (
+            not self.instance.pk
+            or tipo != self.instance.tipo
+            or fecha != self.instance.fecha_intervencion
+            or set(actividades) != set(self.instance.actividades_preventivas or [])
+        )
+
+        if cambio_intervencion and equipo and fecha:
+            try:
+                validar_preventivo_garantia(
+                    equipo, fecha_local(fecha), tipo, actividades
+                )
+            except ValueError as exc:
+                self.add_error(None, str(exc))
+
         # Persistir las casillas en el campo que se muestra como "Trabajo
         # realizado". Antes solo se guardaban en JSON y la tabla quedaba vacía.
         if tipo == MantenimientoEquipo.Tipo.PREVENTIVO:
@@ -485,6 +508,19 @@ class MantenimientoProgramadoForm(MantenimientoPorTipoMixin, forms.ModelForm):
                 self.add_error(
                     "descripcion", "Marque lo que se va a revisar o describa el mantenimiento."
                 )
+        # JANO: validar garantia en programaciones
+        from .proteccion_garantia import validar_preventivo_garantia
+
+        try:
+            validar_preventivo_garantia(
+                cleaned.get("equipo"),
+                cleaned.get("fecha_programada"),
+                tipo,
+                cleaned.get("actividades") or [],
+            )
+        except ValueError as exc:
+            self.add_error(None, str(exc))
+
         return cleaned
 
     def clean_fecha_programada(self):
