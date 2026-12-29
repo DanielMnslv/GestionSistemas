@@ -82,6 +82,11 @@ DJANGO_TRUSTED_PROXY_IPS = lista_env("DJANGO_TRUSTED_PROXY_IPS")
 # plataforma arranca en modo desarrollo, como en el equipo local.
 DEBUG = os.getenv("DJANGO_DEBUG", "True").lower() == "true"
 
+if not DEBUG:
+    REST_FRAMEWORK = {
+        "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    }
+
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if not DEBUG:
