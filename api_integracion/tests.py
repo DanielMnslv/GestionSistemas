@@ -120,6 +120,41 @@ class IndicadoresJanoTests(TestCase):
         with self.assertRaises(ValueError):
             periodo_desde_parametros({"desde": "2026-12-01", "hasta": "2026-01-01"})
 
+    def test_mantenimiento_limita_inventario_y_exencion_a_fecha_de_corte(self):
+        corte = date(2026, 6, 30)
+
+        def computador(placa, fecha_compra, fecha_intervencion=None):
+            equipo = Equipo.objects.create(
+                placa=placa, tipo=Equipo.Tipo.COMPUTADOR, fecha_compra=fecha_compra,
+            )
+            if fecha_intervencion:
+                MantenimientoEquipo.objects.create(
+                    equipo=equipo, registrado_por=self.usuario,
+                    fecha_intervencion=_momento(fecha_intervencion),
+                    tipo=MantenimientoEquipo.Tipo.PREVENTIVO,
+                )
+
+        computador("PC-143", date(2026, 8, 28))
+        computador("PC-364-DIAS", date(2025, 7, 1), date(2026, 7, 1))
+        computador("PC-365-DIAS", date(2025, 6, 30))
+        computador("PC-EL-DIA-DEL-CORTE", corte, corte)
+        computador("PC-NUEVO-CON-MANTENIMIENTO", date(2025, 7, 1), date(2025, 9, 1))
+        radio = Radio.objects.create(placa="RAD-POSTERIOR", fecha_compra=date(2026, 8, 28))
+        Equipo.objects.filter(pk=radio.equipo_id).update(fecha_compra=None)
+
+        metricas = resumen_indicadores(date(2026, 1, 1), corte, hoy=HOY)["metricas"]
+        pc = metricas["mantenimiento_computadores"]
+        self.assertEqual((pc["valor"], pc["meta"], pc["total_pendientes"]), (3, 6, 3))
+        self.assertEqual(
+            {e["placa"] for e in pc["pendientes"]}, {"PC-365-DIAS", "PC-A", "PC-C"},
+        )
+        self.assertEqual(pc["total_sin_fecha_compra"], 3)
+        self.assertEqual({e["placa"] for e in pc["sin_fecha_compra"]}, {"PC-A", "PC-B", "PC-C"})
+        general = metricas["mantenimiento_al_dia"]
+        self.assertEqual((general["valor"], general["meta"]), (3, 7))
+        radios = metricas["mantenimiento_radios"]
+        self.assertEqual((radios["meta"], radios["total_sin_fecha_compra"]), (1, 1))
+
     def test_endpoint_exige_token(self):
         url = "/api/v1/indicadores/?desde=2026-10-01&hasta=2026-12-31"
         self.assertIn(self.client.get(url).status_code, (401, 403))

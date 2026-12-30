@@ -29,6 +29,7 @@ from inventario.models import (
 )
 
 MAX_PENDIENTES = 50
+DIAS_EXENCION_EQUIPO_NUEVO = 365
 
 METRICAS = {
     "mantenimiento_al_dia": "Equipos con mantenimiento al día",
@@ -71,14 +72,25 @@ def _metrica(clave, descripcion, valor, meta, unidad="equipos", pendientes=None)
 def _mantenimiento(clave, equipos, corte, descripcion):
     """Métrica de equipos con mantenimiento vigente a la fecha de corte."""
     limite = _fin_del_dia(corte)
-    consulta = equipos.annotate(
+    consulta = equipos.select_related("radio").annotate(
         ultima=Max(
             "mantenimientos__fecha_intervencion",
             filter=Q(mantenimientos__fecha_intervencion__lt=limite),
         )
     ).order_by("tipo", "placa")
-    al_dia, pendientes = 0, []
+    al_dia, pendientes, sin_fecha_compra = 0, [], []
     for e in consulta:
+        radio = getattr(e, "radio", None)
+        fecha_compra = e.fecha_compra or (radio.fecha_compra if radio else None)
+        if fecha_compra is None:
+            sin_fecha_compra.append({"placa": e.placa, "tipo": e.get_tipo_display()})
+        elif fecha_compra > corte:
+            continue
+        elif (corte - fecha_compra).days < DIAS_EXENCION_EQUIPO_NUEVO:
+            if e.ultima is not None:
+                al_dia += 1
+            continue
+
         estado, proximo = estado_mantenimiento(e.ultima, corte)
         if estado in (VIGENTE, PROXIMO):
             al_dia += 1
@@ -88,7 +100,10 @@ def _mantenimiento(clave, equipos, corte, descripcion):
                 "estado": "Sin mantenimiento" if e.ultima is None else "Vencido",
                 "vencio": proximo.isoformat() if proximo else None,
             })
-    return _metrica(clave, descripcion, al_dia, len(consulta), pendientes=pendientes)
+    metrica = _metrica(clave, descripcion, al_dia, al_dia + len(pendientes), pendientes=pendientes)
+    metrica["sin_fecha_compra"] = sin_fecha_compra[:MAX_PENDIENTES]
+    metrica["total_sin_fecha_compra"] = len(sin_fecha_compra)
+    return metrica
 
 
 def resumen_indicadores(desde, hasta, hoy=None):
@@ -102,7 +117,11 @@ def resumen_indicadores(desde, hasta, hoy=None):
     corte = min(hasta, hoy)
     activos = Equipo.objects.filter(activo=True)
     computadores = activos.filter(tipo=Equipo.Tipo.COMPUTADOR)
-    regla = "Al día = último mantenimiento hace menos de 6 meses a la fecha de corte."
+    regla = (
+        "Solo equipos con fecha de compra hasta el corte o sin fecha registrada. "
+        "Antes de los 365 días solo cuentan los equipos con una intervención al corte. "
+        "En los demás casos se aplica la vigencia semestral."
+    )
 
     metricas = [
         _mantenimiento("mantenimiento_al_dia", activos, corte, regla),
